@@ -63,6 +63,27 @@ public class TransactionAnalyticsTests
     }
 
     [Fact]
+    public void DailyExpenses_SumsExpensesPerDay_IgnoresIncomeAndOtherMonths()
+    {
+        Transaction At(TransactionType type, int year, int month, int day, decimal amount) =>
+            Make(type, type == TransactionType.Income ? "Gaji" : "Makanan", amount) with { Date = new DateOnly(year, month, day) };
+
+        var result = TransactionAnalytics.DailyExpenses(
+        [
+            At(TransactionType.Expense, 2026, 2, 3, 100),
+            At(TransactionType.Expense, 2026, 2, 3, 50),
+            At(TransactionType.Expense, 2026, 2, 28, 70),
+            At(TransactionType.Income, 2026, 2, 3, 9_999),   // pemasukan diabaikan
+            At(TransactionType.Expense, 2026, 3, 3, 9_999)   // bulan lain diabaikan
+        ], 2026, 2);
+
+        Assert.Equal(28, result.Count); // Februari 2026 = 28 hari
+        Assert.Equal(150m, result[2]);
+        Assert.Equal(70m, result[27]);
+        Assert.Equal(220m, result.Sum());
+    }
+
+    [Fact]
     public void ExpenseByCategory_NoExpenses_ReturnsEmpty()
     {
         var result = TransactionAnalytics.ExpenseByCategory([Make(TransactionType.Income, "Gaji", 100)]);

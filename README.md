@@ -7,14 +7,17 @@ Berjalan 100% di browser (tanpa server), data disimpan di `localStorage`.
 
 **Live demo:** https://mfadlikurniawann-webdev.github.io/.NET---Dompetku/
 
+![Tampilan DompetKu](docs/screenshot.png)
+
 ## Fitur
 
 - Tambah & hapus transaksi pemasukan/pengeluaran dengan validasi form
 - Ringkasan bulanan: total pemasukan, pengeluaran, dan saldo
-- Grafik pengeluaran per kategori (persentase)
+- Grafik pengeluaran per kategori (persentase) dan grafik pengeluaran harian
 - Navigasi antar bulan
 - Tombol "Isi data contoh" untuk demo cepat
-- Tampilan responsif (desktop & HP)
+- UI tema gelap dengan kartu kaca (glassmorphism), kursor custom, kartu miring 3D, dan animasi halus
+- Responsif (desktop & HP) dan menghormati pengaturan `prefers-reduced-motion`
 
 ## Tech stack & konsep yang ditunjukkan
 
@@ -23,7 +26,8 @@ Berjalan 100% di browser (tanpa server), data disimpan di `localStorage`.
 | Bahasa / Framework | C# 14, .NET 10, Blazor WebAssembly |
 | Arsitektur | Layered: `Core` (logika bisnis) terpisah dari `Web` (UI) |
 | Desain | Repository pattern, Dependency Injection, interface, record, LINQ |
-| Testing | xUnit — 23 unit test untuk service, kalkulasi, dan formatting |
+| Testing | xUnit — 33 unit test untuk service, kalkulasi, dan formatting |
+| UI | CSS murni (tanpa framework), komponen Razor reusable, sedikit JavaScript untuk efek kursor |
 | CI/CD | GitHub Actions: build → test → deploy otomatis ke GitHub Pages |
 
 ## Struktur project
@@ -37,7 +41,7 @@ DompetKu/
 │   │   ├── Infrastructure/           # InMemoryTransactionRepository (untuk test)
 │   │   └── Services/                 # TransactionService, TransactionAnalytics, Formatting
 │   └── DompetKu.Web/                 # Aplikasi Blazor WebAssembly
-│       ├── Components/               # SummaryCards, TransactionForm, TransactionList, CategoryBreakdown
+│       ├── Components/               # BalanceCard, TransactionForm, TransactionList, CategoryBreakdown, Icon
 │       ├── Pages/                    # Home, NotFound
 │       ├── Services/                 # LocalStorageTransactionRepository
 │       └── Program.cs                # Registrasi Dependency Injection

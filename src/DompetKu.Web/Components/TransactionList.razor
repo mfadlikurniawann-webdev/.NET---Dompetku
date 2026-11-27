@@ -1,25 +1,36 @@
-<section class="card">
-    <h2>Riwayat transaksi</h2>
+<section class="panel" id="riwayat">
+    <div class="panel-head">
+        <h2>Riwayat transaksi</h2>
+        @if (Items.Count > 0)
+        {
+            <span>@Items.Count transaksi</span>
+        }
+    </div>
 
     @if (Items.Count == 0)
     {
-        <p class="muted">Belum ada transaksi di bulan ini.</p>
+        <div class="empty-state">
+            <Icon Name="inbox" />
+            <p>Belum ada transaksi di bulan ini.</p>
+        </div>
     }
     else
     {
         <ul class="tx-list">
             @foreach (var tx in Items)
             {
+                var isIncome = tx.Type == TransactionType.Income;
                 <li class="tx" @key="tx.Id">
+                    <span class="tx-avatar @(isIncome ? "income" : "")" aria-hidden="true">@(tx.Category[..1])</span>
                     <div class="tx-main">
                         <span class="tx-desc">@tx.Description</span>
-                        <span class="muted small">@Formatting.ShortDate(tx.Date) &middot; @tx.Category</span>
+                        <span class="tx-meta">@Formatting.ShortDate(tx.Date) &middot; @tx.Category</span>
                     </div>
-                    <span class="tx-amount @(tx.Type == TransactionType.Income ? "income" : "expense")">
-                        @(tx.Type == TransactionType.Income ? "+" : "-")@Formatting.Rupiah(tx.Amount)
+                    <span class="tx-amount @(isIncome ? "income" : "")">
+                        @(isIncome ? "+" : "−")@Formatting.Rupiah(tx.Amount)
                     </span>
-                    <button class="btn-icon" title="Hapus" aria-label="Hapus @tx.Description"
-                            @onclick="() => OnDelete.InvokeAsync(tx.Id)">&times;</button>
+                    <button class="icon-button" title="Hapus" aria-label="Hapus @tx.Description"
+                            @onclick="() => OnDelete.InvokeAsync(tx.Id)"><Icon Name="x" /></button>
                 </li>
             }
         </ul>

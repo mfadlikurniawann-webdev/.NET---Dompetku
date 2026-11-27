@@ -1,18 +1,28 @@
 ﻿@inherits LayoutComponentBase
 
-<header class="topbar">
-    <div class="container topbar-inner">
-        <a href="" class="brand"><span class="brand-mark">Rp</span> Dompet<b>Ku</b></a>
-        <a class="topbar-link" href="https://github.com/mfadlikurniawann-webdev/.NET---Dompetku" target="_blank" rel="noopener">
-            Source code
-        </a>
-    </div>
-</header>
+<div class="page">
+    <header class="topbar">
+        <a href="" class="brand"><span class="brand-mark">Rp</span><span>dompet<span>ku</span></span></a>
+        <nav class="topbar-actions" aria-label="Navigasi utama">
+            <a class="button button-quiet button-small" href="@RepoUrl" target="_blank" rel="noopener">
+                <Icon Name="github" /> Source code
+            </a>
+            <a class="button button-primary button-small" href="#tambah">
+                <Icon Name="plus" /> Catat
+            </a>
+        </nav>
+    </header>
 
-<main class="container">
-    @Body
-</main>
+    <main id="main-content">
+        @Body
+    </main>
 
-<footer class="container footer">
-    Dibuat dengan .NET 10 &amp; Blazor WebAssembly &middot; Data tersimpan di browser kamu (localStorage)
-</footer>
+    <footer class="footer">
+        <span>&copy; @DateTime.Today.Year DompetKu &middot; Data tersimpan di browser kamu</span>
+        <span>Dibangun dengan .NET 10 &amp; Blazor WebAssembly &middot; <a href="@RepoUrl" target="_blank" rel="noopener">GitHub</a></span>
+    </footer>
+</div>
+
+@code {
+    private const string RepoUrl = "https://github.com/mfadlikurniawann-webdev/.NET---Dompetku";
+}

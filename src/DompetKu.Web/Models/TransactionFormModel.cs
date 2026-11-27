@@ -11,8 +11,10 @@ public sealed class TransactionFormModel
     [StringLength(TransactionService.MaxDescriptionLength, ErrorMessage = "Keterangan maksimal 100 karakter.")]
     public string Description { get; set; } = string.Empty;
 
+    // Nullable supaya kolom tampil kosong (bukan "0") saat form dibuka
+    [Required(ErrorMessage = "Nominal wajib diisi.")]
     [Range(1d, 1_000_000_000_000d, ErrorMessage = "Nominal harus lebih dari 0.")]
-    public decimal Amount { get; set; }
+    public decimal? Amount { get; set; }
 
     public TransactionType Type { get; set; } = TransactionType.Expense;
 

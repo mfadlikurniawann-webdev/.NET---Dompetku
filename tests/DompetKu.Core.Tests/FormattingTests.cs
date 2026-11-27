@@ -13,6 +13,22 @@ public class FormattingTests
     public void Rupiah_FormatsWithDotSeparator(decimal amount, string expected) =>
         Assert.Equal(expected, Formatting.Rupiah(amount));
 
+    [Theory]
+    [InlineData(0, "0")]
+    [InlineData(750, "750")]
+    [InlineData(950_000, "950 rb")]
+    [InlineData(1_250, "1,3 rb")]
+    [InlineData(8_500_000, "8,5 jt")]
+    [InlineData(10_000_000, "10 jt")]
+    [InlineData(2_000_000_000, "2 M")]
+    [InlineData(-1_500_000, "-1,5 jt")]
+    public void Compact_ShortensLargeNumbers(decimal amount, string expected) =>
+        Assert.Equal(expected, Formatting.Compact(amount));
+
+    [Fact]
+    public void Thousands_AddsDotSeparator() =>
+        Assert.Equal("12.345.678", Formatting.Thousands(12_345_678));
+
     [Fact]
     public void MonthName_ReturnsIndonesianName() =>
         Assert.Equal("November", Formatting.MonthName(11));

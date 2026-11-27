@@ -3,55 +3,66 @@
 
 <PageTitle>DompetKu — Pencatat Keuangan Pribadi</PageTitle>
 
-<div class="month-nav">
-    <button class="btn btn-ghost" @onclick="() => ChangeMonthAsync(-1)" aria-label="Bulan sebelumnya">&lsaquo;</button>
-    <h1>@Formatting.MonthName(_month.Month) @_month.Year</h1>
-    <button class="btn btn-ghost" @onclick="() => ChangeMonthAsync(1)" aria-label="Bulan berikutnya">&rsaquo;</button>
+<section class="hero">
+    <div class="hero-copy stagger">
+        <span class="eyebrow"><i></i> Dibangun dengan .NET 10 &amp; Blazor</span>
+        <h1>
+            <span>Uang masuk,</span>
+            <span>uang keluar.</span>
+            <em>Semua tercatat.</em>
+        </h1>
+        <p>Catat pemasukan dan pengeluaran harian, lalu lihat ke mana uangmu pergi setiap bulan. Tanpa daftar akun, data tersimpan di browser kamu.</p>
+        <div class="hero-actions">
+            <a class="button button-primary" href="#tambah">Catat transaksi <Icon Name="arrow" /></a>
+            @if (!_loading && _transactions.Count == 0)
+            {
+                <button class="button button-secondary" @onclick="SeedAsync"><Icon Name="sparkles" /> Isi data contoh</button>
+            }
+            else
+            {
+                <a class="button button-secondary" href="#riwayat">Lihat riwayat</a>
+            }
+        </div>
+    </div>
+
+    <BalanceCard Month="_month" Summary="_summary" DailyExpenses="_daily" Count="_transactions.Count"
+                 OnPrevious="() => ChangeMonthAsync(-1)" OnNext="() => ChangeMonthAsync(1)" />
+</section>
+
+<div class="section-title">
+    <div>
+        <h2>Dasbor @Formatting.MonthName(_month.Month)</h2>
+        <p>Tambah transaksi baru dan pantau pengeluaranmu.</p>
+    </div>
 </div>
 
-@if (_loading)
-{
-    <p class="muted center">Memuat data...</p>
-}
-else
-{
-    <SummaryCards Summary="_summary" />
+<div class="dashboard">
+    <TransactionForm OnSaved="OnSavedAsync" />
+    <div class="stack">
+        <CategoryBreakdown Items="_breakdown" />
+        <TransactionList Items="_transactions" OnDelete="DeleteAsync" />
+    </div>
+</div>
 
-    @if (_transactions.Count == 0)
+<div class="danger-zone">
+    @if (_confirmReset)
     {
-        <div class="card empty">
-            <p>Belum ada transaksi di bulan ini. Mau lihat contohnya?</p>
-            <button class="btn btn-primary" @onclick="SeedAsync">Isi data contoh</button>
-        </div>
+        <span>Hapus <b>semua</b> data di browser ini? Tindakan ini tidak bisa dibatalkan.</span>
+        <button class="button button-danger button-small" @onclick="ResetAsync">Ya, hapus semua</button>
+        <button class="button button-quiet button-small" @onclick="() => _confirmReset = false">Batal</button>
     }
-
-    <div class="layout">
-        <TransactionForm OnSaved="OnSavedAsync" />
-        <div class="stack">
-            <CategoryBreakdown Items="_breakdown" />
-            <TransactionList Items="_transactions" OnDelete="DeleteAsync" />
-        </div>
-    </div>
-
-    <div class="danger-zone">
-        @if (_confirmReset)
-        {
-            <span>Hapus <b>semua</b> data di browser ini?</span>
-            <button class="btn btn-danger" @onclick="ResetAsync">Ya, hapus</button>
-            <button class="btn btn-ghost" @onclick="() => _confirmReset = false">Batal</button>
-        }
-        else
-        {
-            <button class="btn btn-ghost small" @onclick="() => _confirmReset = true">Reset semua data</button>
-        }
-    </div>
-}
+    else
+    {
+        <button class="button button-danger-outline button-small" @onclick="() => _confirmReset = true">Reset semua data</button>
+    }
+</div>
 
 @code {
     private DateOnly _month = FirstOfMonth(DateOnly.FromDateTime(DateTime.Today));
     private IReadOnlyList<Transaction> _transactions = [];
     private MonthlySummary _summary = new(0, 0);
     private IReadOnlyList<CategoryTotal> _breakdown = [];
+    private IReadOnlyList<decimal> _daily = [];
     private bool _loading = true;
     private bool _confirmReset;
 
@@ -62,6 +73,7 @@ else
         _transactions = await Service.GetByMonthAsync(_month.Year, _month.Month);
         _summary = TransactionAnalytics.Summarize(_transactions);
         _breakdown = TransactionAnalytics.ExpenseByCategory(_transactions);
+        _daily = TransactionAnalytics.DailyExpenses(_transactions, _month.Year, _month.Month);
         _loading = false;
     }
 

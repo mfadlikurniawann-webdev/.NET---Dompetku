@@ -5,23 +5,38 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="DompetKu — aplikasi pencatat keuangan pribadi dengan .NET 10 Blazor WebAssembly." />
+    <meta name="theme-color" content="#0b0c0f" />
     <title>DompetKu</title>
     <!-- Saat deploy ke GitHub Pages, GitHub Actions mengganti "/" ini menjadi "/<nama-repo>/" -->
     <base href="/" />
     <link rel="icon" type="image/png" href="icon-192.png" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Host+Grotesk:wght@400;500;600&display=swap" />
+
     <link rel="preload" id="webassembly" />
     <link rel="stylesheet" href="css/app.css" />
     <script type="importmap"></script>
 </head>
 
 <body>
+    <a href="#main-content" class="skip-link">Lewati ke konten</a>
+
     <div id="app">
-        <svg class="loading-progress">
-            <circle r="40%" cx="50%" cy="50%" />
-            <circle r="40%" cx="50%" cy="50%" />
-        </svg>
-        <div class="loading-progress-text"></div>
+        <div class="boot">
+            <span class="brand-mark">Rp</span>
+            <svg class="loading-progress">
+                <circle r="40%" cx="50%" cy="50%" />
+                <circle r="40%" cx="50%" cy="50%" />
+            </svg>
+            <div class="loading-progress-text"></div>
+        </div>
     </div>
+
+    <!-- Kursor custom (hanya aktif di perangkat dengan mouse) -->
+    <div class="cursor-ring" aria-hidden="true"><span></span></div>
+    <div class="cursor-dot" aria-hidden="true"></div>
 
     <div id="blazor-error-ui">
         Terjadi kesalahan.
@@ -29,6 +44,7 @@
         <span class="dismiss">&times;</span>
     </div>
     <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
+    <script src="js/effects.js" defer></script>
 </body>
 
 </html>

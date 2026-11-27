@@ -16,6 +16,18 @@ public static class TransactionAnalytics
         return new MonthlySummary(income, expense);
     }
 
+    /// <summary>Total pengeluaran per tanggal dalam satu bulan (indeks 0 = tanggal 1).</summary>
+    public static IReadOnlyList<decimal> DailyExpenses(IEnumerable<Transaction> transactions, int year, int month)
+    {
+        var days = new decimal[DateTime.DaysInMonth(year, month)];
+        foreach (var t in transactions)
+        {
+            if (t.Type == TransactionType.Expense && t.Date.Year == year && t.Date.Month == month)
+                days[t.Date.Day - 1] += t.Amount;
+        }
+        return days;
+    }
+
     public static IReadOnlyList<CategoryTotal> ExpenseByCategory(IEnumerable<Transaction> transactions)
     {
         var groups = transactions
