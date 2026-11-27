@@ -1,0 +1,45 @@
+@* Bar tersegmen (bagian dari keseluruhan, maks 6 bagian) + legenda dengan nilai, jadi identitas tidak hanya dari warna. *@
+@if (_parts.Count == 0)
+{
+    <div class="empty"><Icon Name="inbox" /><p>Belum ada pengeluaran bulan ini.</p></div>
+}
+else
+{
+    <div class="segbar @(Thin ? "thin" : "")" role="img" aria-label="@AriaLabel">
+        @for (var i = 0; i < _parts.Count; i++)
+        {
+            var part = _parts[i];
+            <i style="flex: @Css(part.Total) 1 0; --swatch: @CategoryPalette.Color(part.Category); animation-delay: @(i * 60)ms"
+               title="@($"{part.Category}: {Formatting.Rupiah(part.Total)} ({Formatting.Percent(part.Percentage)})")"></i>
+        }
+    </div>
+    @if (ShowLegend)
+    {
+        <ul class="seg-legend">
+            @foreach (var part in _parts)
+            {
+                <li>
+                    <i class="swatch" style="--swatch: @CategoryPalette.Color(part.Category)"></i>
+                    <span>@part.Category</span>
+                    <span class="amount">@Formatting.Rupiah(part.Total)</span>
+                    <span class="share">@Formatting.Percent(part.Percentage)</span>
+                </li>
+            }
+        </ul>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<CategoryTotal> Totals { get; set; } = [];
+    [Parameter] public bool ShowLegend { get; set; } = true;
+    [Parameter] public bool Thin { get; set; }
+
+    private IReadOnlyList<CategoryTotal> _parts = [];
+
+    protected override void OnParametersSet() => _parts = TransactionAnalytics.TopCategories(Totals, maxParts: 6);
+
+    private string AriaLabel => "Komposisi pengeluaran: " +
+        string.Join(", ", _parts.Select(p => $"{p.Category} {Formatting.Percent(p.Percentage)}"));
+
+    private static string Css(decimal value) => value.ToString(CultureInfo.InvariantCulture);
+}

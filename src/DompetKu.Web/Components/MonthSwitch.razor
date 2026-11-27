@@ -1,0 +1,24 @@
+@* Navigasi bulan: ‹ November 2026 ›  (+ tombol "Bulan ini" jika sedang melihat bulan lain) *@
+<div class="month-switch">
+    <button type="button" class="icon-button" @onclick="() => ChangeAsync(-1)" aria-label="Bulan sebelumnya"><Icon Name="chevron-left" /></button>
+    <strong aria-live="polite">@Formatting.MonthYear(Value)</strong>
+    <button type="button" class="icon-button" @onclick="() => ChangeAsync(1)" aria-label="Bulan berikutnya"><Icon Name="chevron-right" /></button>
+    @if (!IsCurrentMonth)
+    {
+        <button type="button" class="today" @onclick="GoToCurrentAsync">Bulan ini</button>
+    }
+</div>
+
+@code {
+    /// <summary>Tanggal 1 dari bulan yang ditampilkan.</summary>
+    [Parameter, EditorRequired] public DateOnly Value { get; set; }
+    [Parameter] public EventCallback<DateOnly> ValueChanged { get; set; }
+
+    public static DateOnly CurrentMonth => FirstOfMonth(DateOnly.FromDateTime(DateTime.Today));
+    public static DateOnly FirstOfMonth(DateOnly date) => new(date.Year, date.Month, 1);
+
+    private bool IsCurrentMonth => Value == CurrentMonth;
+
+    private Task ChangeAsync(int delta) => ValueChanged.InvokeAsync(Value.AddMonths(delta));
+    private Task GoToCurrentAsync() => ValueChanged.InvokeAsync(CurrentMonth);
+}

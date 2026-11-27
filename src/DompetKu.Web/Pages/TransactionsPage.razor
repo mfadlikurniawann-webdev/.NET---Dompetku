@@ -1,0 +1,154 @@
+@page "/transaksi"
+@layout AppLayout
+@inject TransactionService Transactions
+@inject ToastService Toasts
+@inject BrowserInterop Browser
+
+<PageTitle>Transaksi · DompetKu</PageTitle>
+
+<div class="page-header">
+    <div>
+        <h1>Transaksi</h1>
+        <p>Cari, ubah, dan kelola semua catatanmu.</p>
+    </div>
+    <div class="page-actions">
+        <button class="button button-secondary" @onclick="ExportAsync" disabled="@(_results.Count == 0)"><Icon Name="download" /> Ekspor CSV</button>
+        <button class="button button-primary" @onclick="OpenAdd"><Icon Name="plus" /> Tambah</button>
+    </div>
+</div>
+
+<div class="card toolbar">
+    <label class="input-icon">
+        <span class="sr-only">Cari transaksi</span>
+        <Icon Name="search" />
+        <input class="input" type="search" placeholder="Cari keterangan atau kategori..."
+               @bind="_search" @bind:event="oninput" @bind:after="Apply" />
+    </label>
+
+    <div class="segmented" role="group" aria-label="Jenis">
+        <button type="button" aria-pressed="@P(_type is null)" @onclick="() => SetType(null)">Semua</button>
+        <button type="button" class="income" aria-pressed="@P(_type == TransactionType.Income)" @onclick="() => SetType(TransactionType.Income)">Masuk</button>
+        <button type="button" class="expense" aria-pressed="@P(_type == TransactionType.Expense)" @onclick="() => SetType(TransactionType.Expense)">Keluar</button>
+    </div>
+
+    <select class="input" aria-label="Kategori" @bind="_category" @bind:after="Apply">
+        <option value="">Semua kategori</option>
+        @foreach (var c in CategoryOptions)
+        {
+            <option value="@c">@c</option>
+        }
+    </select>
+
+    <button type="button" class="chip" aria-pressed="@P(_allMonths)" @onclick="ToggleAllMonths">Semua bulan</button>
+    @if (!_allMonths)
+    {
+        <MonthSwitch Value="_month" ValueChanged="ChangeMonth" />
+    }
+</div>
+
+<section class="card">
+    <div class="result-summary">
+        <span><b>@_results.Count</b> transaksi</span>
+        <span>Masuk <b class="income-text">@Formatting.Rupiah(_resultSummary.TotalIncome)</b></span>
+        <span>Keluar <b>@Formatting.Rupiah(_resultSummary.TotalExpense)</b></span>
+        <span>Selisih <b>@(_resultSummary.Balance < 0 ? "−" : "")@Formatting.Rupiah(Math.Abs(_resultSummary.Balance))</b></span>
+    </div>
+    <div style="padding-bottom: 10px">
+        <TransactionRows Items="_results" GroupByDate="true" OnEdit="OpenEdit" OnDelete="DeleteAsync"
+                         EmptyText="@(IsFiltered ? "Tidak ada transaksi yang cocok dengan filter." : "Belum ada transaksi.")">
+            @if (IsFiltered)
+            {
+                <button class="button button-secondary button-small" @onclick="ResetFilters">Hapus filter</button>
+            }
+        </TransactionRows>
+    </div>
+</section>
+
+<TransactionModal Open="_modalOpen" Editing="_editing" DefaultDate="DefaultDate"
+                  OnClose="() => _modalOpen = false" OnSaved="OnSavedAsync" />
+
+@code {
+    private IReadOnlyList<Transaction> _all = [];
+    private IReadOnlyList<Transaction> _results = [];
+    private MonthlySummary _resultSummary = new(0, 0);
+
+    private string _search = "";
+    private TransactionType? _type;
+    private string _category = "";
+    private bool _allMonths;
+    private DateOnly _month = MonthSwitch.CurrentMonth;
+
+    private bool _modalOpen;
+    private Transaction? _editing;
+
+    private bool IsFiltered => !string.IsNullOrWhiteSpace(_search) || _type is not null || _category != "";
+    private DateOnly DefaultDate => _allMonths || _month == MonthSwitch.CurrentMonth ? DateOnly.FromDateTime(DateTime.Today) : _month;
+
+    private IEnumerable<string> CategoryOptions => _type is { } t
+        ? Categories.For(t)
+        : Categories.Expense.Concat(Categories.Income).Distinct();
+
+    private static string P(bool pressed) => pressed ? "true" : "false";
+
+    protected override async Task OnInitializedAsync() => await ReloadAsync();
+
+    private async Task ReloadAsync()
+    {
+        _all = await Transactions.GetAllAsync();
+        Apply();
+    }
+
+    private void Apply()
+    {
+        var scope = _allMonths ? _all : _all.Where(t => t.Date.Year == _month.Year && t.Date.Month == _month.Month);
+        _results = TransactionAnalytics.Filter(scope, new TransactionFilter(_search, _type, _category == "" ? null : _category));
+        _resultSummary = TransactionAnalytics.Summarize(_results);
+    }
+
+    private void SetType(TransactionType? type)
+    {
+        _type = type;
+        if (_category != "" && !CategoryOptions.Contains(_category)) _category = "";
+        Apply();
+    }
+
+    private void ToggleAllMonths() { _allMonths = !_allMonths; Apply(); }
+    private void ChangeMonth(DateOnly month) { _month = month; Apply(); }
+
+    private void ResetFilters()
+    {
+        _search = "";
+        _type = null;
+        _category = "";
+        Apply();
+    }
+
+    private void OpenAdd() { _editing = null; _modalOpen = true; }
+    private void OpenEdit(Transaction tx) { _editing = tx; _modalOpen = true; }
+
+    private async Task OnSavedAsync(Transaction saved)
+    {
+        _modalOpen = false;
+        if (!_allMonths) _month = MonthSwitch.FirstOfMonth(saved.Date);
+        await ReloadAsync();
+    }
+
+    private async Task DeleteAsync(Transaction tx)
+    {
+        await Transactions.DeleteAsync(tx.Id);
+        await ReloadAsync();
+        Toasts.Show($"“{tx.Description}” dihapus", ToastKind.Info, "Urungkan", async () =>
+        {
+            await Transactions.RestoreAsync(tx);
+            await ReloadAsync();
+            await InvokeAsync(StateHasChanged);
+        });
+    }
+
+    private async Task ExportAsync()
+    {
+        var suffix = _allMonths ? "semua" : $"{_month:yyyy-MM}";
+        await Browser.DownloadAsync($"dompetku-transaksi-{suffix}.csv", "text/csv;charset=utf-8", DataTransferService.ToCsv(_results));
+        Toasts.Show($"{_results.Count} transaksi diekspor ke CSV");
+    }
+}

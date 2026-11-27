@@ -30,6 +30,25 @@ public class FormattingTests
         Assert.Equal("12.345.678", Formatting.Thousands(12_345_678));
 
     [Fact]
+    public void LongDate_IncludesIndonesianDayName() =>
+        Assert.Equal("Jumat, 27 November 2026", Formatting.LongDate(new DateOnly(2026, 11, 27)));
+
+    [Theory]
+    [InlineData(57.25, "57,3%")]
+    [InlineData(48, "48%")]
+    [InlineData(0.04, "0%")]
+    [InlineData(150, "150%")]
+    public void Percent_UsesCommaDecimal(decimal value, string expected) =>
+        Assert.Equal(expected, Formatting.Percent(value));
+
+    [Theory]
+    [InlineData(12.5, "+12,5%")]
+    [InlineData(-3, "-3%")]
+    [InlineData(0, "0%")]
+    public void SignedPercent_AddsSign(decimal value, string expected) =>
+        Assert.Equal(expected, Formatting.SignedPercent(value));
+
+    [Fact]
     public void MonthName_ReturnsIndonesianName() =>
         Assert.Equal("November", Formatting.MonthName(11));
 

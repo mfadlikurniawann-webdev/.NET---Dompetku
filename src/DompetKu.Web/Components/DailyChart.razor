@@ -1,0 +1,60 @@
+@* Kolom pengeluaran harian dalam sebulan. Satu seri -> tanpa legenda (judul kartu sudah menamainya). *@
+<div class="chart" style="--h: @(Height)px">
+    <div class="chart-axis" aria-hidden="true">
+        <span>@Formatting.Compact(_scale)</span>
+        <span>@Formatting.Compact(_scale / 2)</span>
+        <span>0</span>
+    </div>
+    <div class="chart-plot">
+        <div class="chart-grid"><i></i><i></i><i></i></div>
+        <div class="chart-cols" role="list" aria-label="Pengeluaran harian">
+            @for (var i = 0; i < Values.Count; i++)
+            {
+                var day = i + 1;
+                var value = Values[i];
+                var height = ChartMath.Percent(value, _scale);
+                <div class="chart-col" role="listitem" tabindex="0" aria-label="@($"{day} {_month}: {Formatting.Rupiah(value)}")">
+                    <div class="bar expense @(day == TodayDay && value > 0 ? "is-today" : "")"
+                         style="height: @Css(value == 0 ? 0 : Math.Max(height, 1.5m))%; animation-delay: @(i * 12)ms"></div>
+                    <div class="tip">
+                        <b>@day @_month</b>
+                        <div class="tip-row"><span>Pengeluaran</span><strong>@Formatting.Rupiah(value)</strong></div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+    <div class="chart-x" aria-hidden="true">
+        @for (var i = 0; i < Values.Count; i++)
+        {
+            var day = i + 1;
+            <span>@(day == 1 || day % 5 == 0 ? day.ToString() : "")</span>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<decimal> Values { get; set; } = [];
+    [Parameter, EditorRequired] public DateOnly Month { get; set; }
+    [Parameter] public int Height { get; set; } = 200;
+
+    private decimal _scale;
+    private string _month = "";
+
+    private int TodayDay
+    {
+        get
+        {
+            var today = DateOnly.FromDateTime(DateTime.Today);
+            return today.Year == Month.Year && today.Month == Month.Month ? today.Day : 0;
+        }
+    }
+
+    protected override void OnParametersSet()
+    {
+        _scale = ChartMath.NiceMax(Values.Count == 0 ? 0 : Values.Max());
+        _month = Formatting.ShortMonthName(Month.Month);
+    }
+
+    private static string Css(decimal value) => value.ToString(CultureInfo.InvariantCulture);
+}

@@ -78,14 +78,52 @@ public class TransactionServiceTests
     }
 
     [Fact]
-    public async Task SeedSampleDataAsync_EarlyInMonth_NeverCreatesFutureDates()
+    public async Task UpdateAsync_ExistingTransaction_ReplacesValues()
     {
-        var today = new DateOnly(2026, 11, 2);
+        var original = await _service.AddAsync("Kopi", 20_000, TransactionType.Expense, "Makanan", new DateOnly(2026, 11, 1));
 
-        await _service.SeedSampleDataAsync(today);
+        var updated = await _service.UpdateAsync(original.Id, "Kopi susu", 25_000, TransactionType.Expense, "Makanan", new DateOnly(2026, 11, 2));
 
-        var all = await _repository.GetAllAsync();
-        Assert.NotEmpty(all);
-        Assert.All(all, t => Assert.InRange(t.Date, new DateOnly(2026, 11, 1), today));
+        Assert.Equal(original.Id, updated.Id);
+        var saved = Assert.Single(await _repository.GetAllAsync());
+        Assert.Equal("Kopi susu", saved.Description);
+        Assert.Equal(25_000m, saved.Amount);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_UnknownId_ThrowsKeyNotFound()
+    {
+        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+            _service.UpdateAsync(Guid.NewGuid(), "Tidak ada", 1_000, TransactionType.Expense, "Makanan", new DateOnly(2026, 11, 1)));
+    }
+
+    [Fact]
+    public async Task UpdateAsync_InvalidValues_ThrowsAndKeepsOriginal()
+    {
+        var original = await _service.AddAsync("Kopi", 20_000, TransactionType.Expense, "Makanan", new DateOnly(2026, 11, 1));
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            _service.UpdateAsync(original.Id, "Kopi", -1, TransactionType.Expense, "Makanan", new DateOnly(2026, 11, 1)));
+
+        Assert.Equal(20_000m, Assert.Single(await _repository.GetAllAsync()).Amount);
+    }
+
+    [Fact]
+    public async Task RestoreAsync_AfterDelete_BringsBackSameTransaction_OnlyOnce()
+    {
+        var t = await _service.AddAsync("Kopi", 20_000, TransactionType.Expense, "Makanan", new DateOnly(2026, 11, 1));
+        await _service.DeleteAsync(t.Id);
+
+        await _service.RestoreAsync(t);
+        await _service.RestoreAsync(t); // klik "Urungkan" dua kali tidak menggandakan data
+
+        Assert.Equal(t, Assert.Single(await _repository.GetAllAsync()));
+    }
+
+    [Fact]
+    public async Task AddAsync_AmountAboveMaximum_Throws()
+    {
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            _service.AddAsync("Terlalu besar", TransactionService.MaxAmount + 1, TransactionType.Income, "Gaji", new DateOnly(2026, 11, 1)));
     }
 }

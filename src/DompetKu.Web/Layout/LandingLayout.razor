@@ -1,0 +1,53 @@
+@inherits LayoutComponentBase
+
+<div class="landing">
+    <header class="landing-nav">
+        <Brand />
+        <nav class="nav-links" aria-label="Bagian halaman">
+            <a href="#fitur">Fitur</a>
+            <a href="#cara-kerja">Cara kerja</a>
+            <a href="#teknologi">Teknologi</a>
+            <a href="#faq">FAQ</a>
+        </nav>
+        <div class="nav-actions">
+            <ThemeToggle />
+            <a class="button button-primary button-small" href="dashboard">
+                <span>Buka aplikasi</span> <Icon Name="arrow" />
+            </a>
+        </div>
+    </header>
+
+    <main id="main-content">
+        @Body
+    </main>
+
+    <footer class="site-footer">
+        <div class="footer-grid">
+            <div>
+                <Brand />
+                <p>Pencatat keuangan pribadi yang berjalan sepenuhnya di browser. Gratis, tanpa akun, dan open source.</p>
+            </div>
+            <div>
+                <h4>Aplikasi</h4>
+                <ul>
+                    <li><a href="dashboard">Dasbor</a></li>
+                    <li><a href="transaksi">Transaksi</a></li>
+                    <li><a href="anggaran">Anggaran</a></li>
+                    <li><a href="laporan">Laporan</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4>Proyek</h4>
+                <ul>
+                    <li><a href="@AppInfo.RepoUrl" target="_blank" rel="noopener">Source code</a></li>
+                    <li><a href="#teknologi">Teknologi</a></li>
+                    <li><a href="#faq">FAQ</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <span>&copy; @DateTime.Today.Year DompetKu &middot; Lisensi MIT</span>
+            <span>Dibangun dengan .NET 10 &amp; Blazor WebAssembly</span>
+        </div>
+    </footer>
+</div>

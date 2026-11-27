@@ -1,0 +1,78 @@
+@* Daftar transaksi, opsional dikelompokkan per tanggal. *@
+@if (Items.Count == 0)
+{
+    <div class="empty">
+        <Icon Name="inbox" />
+        <p>@EmptyText</p>
+        @ChildContent
+    </div>
+}
+else if (GroupByDate)
+{
+    @foreach (var group in Items.GroupBy(t => t.Date))
+    {
+        var net = group.Sum(t => t.Type == TransactionType.Income ? t.Amount : -t.Amount);
+        <section class="tx-group @(ShowActions ? "with-actions" : "")" @key="group.Key">
+            <div class="tx-date">
+                <span>@Formatting.LongDate(group.Key)</span>
+                <span class="num">@(net >= 0 ? "+" : "−")@Formatting.Rupiah(Math.Abs(net))</span>
+            </div>
+            <ul>
+                @foreach (var tx in group)
+                {
+                    @Row(tx)
+                }
+            </ul>
+        </section>
+    }
+}
+else
+{
+    <ul>
+        @foreach (var tx in Items)
+        {
+            @Row(tx)
+        }
+    </ul>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<Transaction> Items { get; set; } = [];
+    [Parameter] public bool GroupByDate { get; set; }
+    [Parameter] public bool ShowActions { get; set; } = true;
+    [Parameter] public string EmptyText { get; set; } = "Belum ada transaksi.";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public EventCallback<Transaction> OnEdit { get; set; }
+    [Parameter] public EventCallback<Transaction> OnDelete { get; set; }
+
+    private RenderFragment Row(Transaction tx) => __builder =>
+    {
+        var isIncome = tx.Type == TransactionType.Income;
+        <li class="tx" @key="tx.Id">
+            @if (isIncome)
+            {
+                <span class="tx-avatar income" aria-hidden="true"><Icon Name="arrow-down-left" /></span>
+            }
+            else
+            {
+                <span class="tx-avatar" style="--swatch: @CategoryPalette.Color(tx.Category)" aria-hidden="true"></span>
+            }
+            <div class="tx-main">
+                <span class="tx-desc">@tx.Description</span>
+                <span class="tx-meta">@tx.Category@(GroupByDate ? "" : $" · {Formatting.ShortDate(tx.Date)}")</span>
+            </div>
+            <div class="tx-side">
+                <span class="tx-amount @(isIncome ? "income-text" : "")">
+                    @(isIncome ? "+" : "−")@Formatting.Rupiah(tx.Amount)
+                </span>
+                @if (ShowActions)
+                {
+                    <div class="tx-actions">
+                        <button class="icon-button" title="Ubah" aria-label="Ubah @tx.Description" @onclick="() => OnEdit.InvokeAsync(tx)"><Icon Name="edit" /></button>
+                        <button class="icon-button danger" title="Hapus" aria-label="Hapus @tx.Description" @onclick="() => OnDelete.InvokeAsync(tx)"><Icon Name="trash" /></button>
+                    </div>
+                }
+            </div>
+        </li>
+    };
+}

@@ -3,40 +3,33 @@ using DompetKu.Core.Models;
 
 namespace DompetKu.Core.Services;
 
-/// <summary>Aturan bisnis aplikasi: validasi, query per bulan, data contoh.</summary>
+/// <summary>Aturan bisnis transaksi: validasi, tambah, ubah, hapus, query per bulan.</summary>
 public sealed class TransactionService(ITransactionRepository repository)
 {
     public const int MaxDescriptionLength = 100;
+    public const decimal MaxAmount = 1_000_000_000_000m; // Rp 1 triliun
 
     public async Task<Transaction> AddAsync(
         string description, decimal amount, TransactionType type, string category, DateOnly date,
         CancellationToken cancellationToken = default)
     {
-        description = description?.Trim() ?? string.Empty;
-
-        if (description.Length == 0)
-            throw new ArgumentException("Keterangan wajib diisi.", nameof(description));
-        if (description.Length > MaxDescriptionLength)
-            throw new ArgumentException($"Keterangan maksimal {MaxDescriptionLength} karakter.", nameof(description));
-        if (amount <= 0)
-            throw new ArgumentException("Nominal harus lebih dari 0.", nameof(amount));
-        if (!Enum.IsDefined(type))
-            throw new ArgumentException("Jenis transaksi tidak valid.", nameof(type));
-        if (!Categories.For(type).Contains(category))
-            throw new ArgumentException($"Kategori '{category}' tidak valid untuk jenis transaksi ini.", nameof(category));
-
-        var transaction = new Transaction
-        {
-            Description = description,
-            Amount = amount,
-            Type = type,
-            Category = category,
-            Date = date
-        };
-
+        var transaction = CreateValidated(Guid.NewGuid(), description, amount, type, category, date);
         await repository.AddAsync(transaction, cancellationToken);
         return transaction;
     }
+
+    public async Task<Transaction> UpdateAsync(
+        Guid id, string description, decimal amount, TransactionType type, string category, DateOnly date,
+        CancellationToken cancellationToken = default)
+    {
+        var transaction = CreateValidated(id, description, amount, type, category, date);
+        if (!await repository.UpdateAsync(transaction, cancellationToken))
+            throw new KeyNotFoundException("Transaksi tidak ditemukan. Mungkin sudah dihapus.");
+        return transaction;
+    }
+
+    public Task<IReadOnlyList<Transaction>> GetAllAsync(CancellationToken cancellationToken = default) =>
+        repository.GetAllAsync(cancellationToken);
 
     public async Task<IReadOnlyList<Transaction>> GetByMonthAsync(
         int year, int month, CancellationToken cancellationToken = default)
@@ -52,22 +45,52 @@ public sealed class TransactionService(ITransactionRepository repository)
     public Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default) =>
         repository.DeleteAsync(id, cancellationToken);
 
+    /// <summary>Mengembalikan transaksi yang baru dihapus (fitur "Urungkan"). Aman dipanggil dua kali.</summary>
+    public async Task RestoreAsync(Transaction transaction, CancellationToken cancellationToken = default)
+    {
+        var valid = CreateValidated(transaction.Id, transaction.Description, transaction.Amount,
+            transaction.Type, transaction.Category, transaction.Date);
+
+        var all = await repository.GetAllAsync(cancellationToken);
+        if (all.Any(t => t.Id == valid.Id)) return;
+        await repository.AddAsync(valid, cancellationToken);
+    }
+
     public Task ClearAsync(CancellationToken cancellationToken = default) =>
         repository.ClearAsync(cancellationToken);
 
-    /// <summary>Mengisi data contoh di bulan <paramref name="today"/> supaya demo langsung terlihat hidup.</summary>
-    public async Task SeedSampleDataAsync(DateOnly today, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Satu-satunya pintu untuk membuat <see cref="Transaction"/> yang valid.
+    /// Dipakai saat tambah, ubah, dan saat memulihkan backup.
+    /// </summary>
+    public static Transaction CreateValidated(
+        Guid id, string description, decimal amount, TransactionType type, string category, DateOnly date)
     {
-        var first = new DateOnly(today.Year, today.Month, 1);
-        DateOnly Day(int d) => first.AddDays(Math.Min(d, today.Day) - 1);
+        description = description?.Trim() ?? string.Empty;
 
-        await AddAsync("Gaji bulanan", 8_500_000, TransactionType.Income, "Gaji", Day(1), cancellationToken);
-        await AddAsync("Project website klien", 2_000_000, TransactionType.Income, "Freelance", Day(10), cancellationToken);
-        await AddAsync("Bayar kos", 1_500_000, TransactionType.Expense, "Tagihan", Day(2), cancellationToken);
-        await AddAsync("Belanja bulanan", 950_000, TransactionType.Expense, "Belanja", Day(3), cancellationToken);
-        await AddAsync("Makan siang kantor", 600_000, TransactionType.Expense, "Makanan", Day(8), cancellationToken);
-        await AddAsync("Bensin & parkir", 350_000, TransactionType.Expense, "Transportasi", Day(9), cancellationToken);
-        await AddAsync("Langganan internet", 300_000, TransactionType.Expense, "Tagihan", Day(5), cancellationToken);
-        await AddAsync("Nonton bioskop", 120_000, TransactionType.Expense, "Hiburan", Day(12), cancellationToken);
+        if (id == Guid.Empty)
+            throw new ArgumentException("Id transaksi tidak valid.", nameof(id));
+        if (description.Length == 0)
+            throw new ArgumentException("Keterangan wajib diisi.", nameof(description));
+        if (description.Length > MaxDescriptionLength)
+            throw new ArgumentException($"Keterangan maksimal {MaxDescriptionLength} karakter.", nameof(description));
+        if (amount <= 0)
+            throw new ArgumentException("Nominal harus lebih dari 0.", nameof(amount));
+        if (amount > MaxAmount)
+            throw new ArgumentException("Nominal terlalu besar.", nameof(amount));
+        if (!Enum.IsDefined(type))
+            throw new ArgumentException("Jenis transaksi tidak valid.", nameof(type));
+        if (category is null || !Categories.For(type).Contains(category))
+            throw new ArgumentException($"Kategori '{category}' tidak valid untuk jenis transaksi ini.", nameof(category));
+
+        return new Transaction
+        {
+            Id = id,
+            Description = description,
+            Amount = amount,
+            Type = type,
+            Category = category,
+            Date = date
+        };
     }
 }

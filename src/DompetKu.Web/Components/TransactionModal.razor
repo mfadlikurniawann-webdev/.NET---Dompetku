@@ -1,0 +1,154 @@
+@inject TransactionService Service
+@inject ToastService Toasts
+
+@if (Open)
+{
+    <div class="modal-backdrop" @onclick="CloseAsync">
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="tx-modal-title"
+             @onclick:stopPropagation="true" @onkeydown="OnKeyDown">
+            <div class="modal-head">
+                <h2 id="tx-modal-title">@(_model.Id is null ? "Tambah transaksi" : "Ubah transaksi")</h2>
+                <button type="button" class="icon-button" @onclick="CloseAsync" aria-label="Tutup"><Icon Name="x" /></button>
+            </div>
+
+            <div class="modal-body">
+                <EditForm Model="_model" OnValidSubmit="SaveAsync" FormName="transaction-form">
+                    <DataAnnotationsValidator />
+
+                    <div class="segmented large" role="group" aria-label="Jenis transaksi" style="margin-bottom: 18px">
+                        <button type="button" class="expense" aria-pressed="@(Pressed(TransactionType.Expense))"
+                                @onclick="() => SetType(TransactionType.Expense)">Pengeluaran</button>
+                        <button type="button" class="income" aria-pressed="@(Pressed(TransactionType.Income))"
+                                @onclick="() => SetType(TransactionType.Income)">Pemasukan</button>
+                    </div>
+
+                    <div class="field">
+                        <label class="field-label" for="tx-amount">Nominal (Rp)</label>
+                        <InputNumber id="tx-amount" class="input" @bind-Value="_model.Amount" min="1"
+                                     inputmode="numeric" placeholder="contoh: 25000" @ref="_amountInput" />
+                        <ValidationMessage For="() => _model.Amount" />
+                    </div>
+
+                    <div class="field">
+                        <label class="field-label" for="tx-desc">Keterangan</label>
+                        <InputText id="tx-desc" class="input" @bind-Value="_model.Description"
+                                   placeholder="contoh: Makan siang" autocomplete="off" />
+                        <ValidationMessage For="() => _model.Description" />
+                    </div>
+
+                    <div class="field-row">
+                        <div class="field">
+                            <label class="field-label" for="tx-category">Kategori</label>
+                            <InputSelect id="tx-category" class="input" @bind-Value="_model.Category">
+                                @foreach (var category in Categories.For(_model.Type))
+                                {
+                                    <option value="@category">@category</option>
+                                }
+                            </InputSelect>
+                        </div>
+                        <div class="field">
+                            <label class="field-label" for="tx-date">Tanggal</label>
+                            <InputDate id="tx-date" class="input" @bind-Value="_model.Date" />
+                        </div>
+                    </div>
+
+                    @if (_error is not null)
+                    {
+                        <p class="form-error" role="alert">@_error</p>
+                    }
+
+                    <div class="modal-foot">
+                        <button type="button" class="button button-quiet" @onclick="CloseAsync">Batal</button>
+                        <button type="submit" class="button button-primary" disabled="@_saving">
+                            @(_saving ? "Menyimpan..." : _model.Id is null ? "Simpan" : "Simpan perubahan")
+                        </button>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool Open { get; set; }
+
+    /// <summary>Transaksi yang diedit; null = tambah baru.</summary>
+    [Parameter] public Transaction? Editing { get; set; }
+
+    /// <summary>Tanggal awal untuk transaksi baru (mis. bulan yang sedang dilihat).</summary>
+    [Parameter] public DateOnly? DefaultDate { get; set; }
+
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<Transaction> OnSaved { get; set; }
+
+    private TransactionFormModel _model = new();
+    private InputNumber<decimal?>? _amountInput;
+    private string? _error;
+    private bool _saving;
+    private bool _wasOpen;
+    private bool _focusPending;
+
+    protected override void OnParametersSet()
+    {
+        if (Open && !_wasOpen)
+        {
+            _model = Editing is not null
+                ? TransactionFormModel.From(Editing)
+                : new TransactionFormModel { Date = DefaultDate ?? DateOnly.FromDateTime(DateTime.Today) };
+            _error = null;
+            _focusPending = true;
+        }
+        _wasOpen = Open;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusPending && _amountInput?.Element is { } element)
+        {
+            _focusPending = false;
+            await element.FocusAsync();
+        }
+    }
+
+    private string Pressed(TransactionType type) => _model.Type == type ? "true" : "false";
+
+    private void SetType(TransactionType type)
+    {
+        if (_model.Type == type) return;
+        _model.Type = type;
+        _model.Category = Categories.For(type)[0];
+    }
+
+    private void OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") _ = CloseAsync();
+    }
+
+    private Task CloseAsync() => OnClose.InvokeAsync();
+
+    private async Task SaveAsync()
+    {
+        _error = null;
+        _saving = true;
+        try
+        {
+            var amount = _model.Amount ?? 0;
+            var saved = _model.Id is { } id
+                ? await Service.UpdateAsync(id, _model.Description, amount, _model.Type, _model.Category, _model.Date)
+                : await Service.AddAsync(_model.Description, amount, _model.Type, _model.Category, _model.Date);
+
+            Toasts.Show(_model.Id is null
+                ? $"“{saved.Description}” tersimpan ({Formatting.Rupiah(saved.Amount)})"
+                : "Perubahan tersimpan");
+            await OnSaved.InvokeAsync(saved);
+        }
+        catch (Exception ex) when (ex is ArgumentException or KeyNotFoundException)
+        {
+            _error = ex.Message.Split(" (Parameter")[0];
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}

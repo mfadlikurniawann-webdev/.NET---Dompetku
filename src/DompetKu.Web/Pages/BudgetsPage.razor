@@ -1,0 +1,170 @@
+@page "/anggaran"
+@layout AppLayout
+@inject TransactionService Transactions
+@inject BudgetService Budgets
+@inject ToastService Toasts
+
+<PageTitle>Anggaran · DompetKu</PageTitle>
+
+<div class="page-header">
+    <div>
+        <h1>Anggaran</h1>
+        <p>Tetapkan batas belanja bulanan untuk tiap kategori.</p>
+    </div>
+    <div class="page-actions">
+        <MonthSwitch Value="_month" ValueChanged="ChangeMonthAsync" />
+    </div>
+</div>
+
+<div class="grid grid-3">
+    <StatCard Label="Total anggaran" Value="@Formatting.Rupiah(_totalLimit)" IconName="target" Hero="true"
+              Note="@($"{_statuses.Count} dari {Categories.Expense.Count} kategori diatur")" />
+    <StatCard Label="Terpakai" Value="@Formatting.Rupiah(_totalSpent)" IconName="arrow-up-right" Delay="60"
+              Note="@(_totalLimit > 0 ? $"{Formatting.Percent(_totalSpent / _totalLimit * 100)} dari total anggaran" : "Pengeluaran berkategori ber-anggaran")" />
+    <StatCard Label="Sisa" Value="@($"{(_totalLimit - _totalSpent < 0 ? "−" : "")}{Formatting.Rupiah(Math.Abs(_totalLimit - _totalSpent))}")"
+              ValueClass="@(_totalLimit - _totalSpent < 0 ? "expense-text" : null)" IconName="piggy" Delay="120"
+              Note="@(_overCount > 0 ? $"{_overCount} kategori melebihi batas" : "Semua masih dalam batas")" />
+</div>
+
+<section class="card mt">
+    <div class="card-head">
+        <div><h2>Kategori pengeluaran</h2><p>Hampir habis = terpakai ≥ 80% &middot; Melebihi = lewat dari batas</p></div>
+    </div>
+    <div class="card-body">
+        <ul class="meters">
+            @foreach (var category in Categories.Expense)
+            {
+                var status = _statuses.FirstOrDefault(s => s.Category == category);
+                if (status is not null)
+                {
+                    <BudgetMeterRow Status="status" @key="category" Action="EditButton(category, status.Limit)">
+                        @EditForm(category, status.Limit)
+                    </BudgetMeterRow>
+                }
+                else
+                {
+                    var spent = _spentByCategory.GetValueOrDefault(category);
+                    <li class="meter unset" @key="category">
+                        <div class="meter-name">
+                            <i class="swatch" style="--swatch: @CategoryPalette.Color(category)"></i>
+                            <span>@category</span>
+                            <span class="badge">Belum diatur</span>
+                        </div>
+                        <div class="meter-side">
+                            <div class="meter-figure">Terpakai <b>@Formatting.Rupiah(spent)</b></div>
+                            @EditButton(category, null)
+                        </div>
+                        @EditForm(category, null)
+                    </li>
+                }
+            }
+        </ul>
+    </div>
+</section>
+
+@code {
+    private DateOnly _month = MonthSwitch.CurrentMonth;
+    private IReadOnlyList<BudgetStatus> _statuses = [];
+    private Dictionary<string, decimal> _spentByCategory = [];
+    private decimal _totalLimit, _totalSpent;
+    private int _overCount;
+
+    private string? _editingCategory;
+    private decimal? _editValue;
+    private string? _editError;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var month = await Transactions.GetByMonthAsync(_month.Year, _month.Month);
+        _statuses = BudgetService.Evaluate(month, await Budgets.GetAllAsync());
+        _spentByCategory = TransactionAnalytics.ExpenseByCategory(month).ToDictionary(c => c.Category, c => c.Total);
+        _totalLimit = _statuses.Sum(s => s.Limit);
+        _totalSpent = _statuses.Sum(s => s.Spent);
+        _overCount = _statuses.Count(s => s.Level == BudgetLevel.Over);
+    }
+
+    private async Task ChangeMonthAsync(DateOnly month)
+    {
+        _month = month;
+        await LoadAsync();
+    }
+
+    private RenderFragment EditButton(string category, decimal? current) => __builder =>
+    {
+        if (_editingCategory == category) return;
+        if (current is null)
+        {
+            <button type="button" class="button button-secondary button-small" @onclick="() => StartEdit(category, null)">
+                <Icon Name="plus" /> Atur
+            </button>
+        }
+        else
+        {
+            <button type="button" class="icon-button" title="Ubah batas" aria-label="Ubah batas anggaran @category"
+                    @onclick="() => StartEdit(category, current)"><Icon Name="edit" /></button>
+        }
+    };
+
+    private RenderFragment EditForm(string category, decimal? current) => __builder =>
+    {
+        if (_editingCategory == category)
+        {
+            <form class="meter-edit" @onsubmit="SaveAsync" @onsubmit:preventDefault="true">
+                <label class="sr-only" for="budget-@category">Batas anggaran @category</label>
+                <input id="budget-@category" class="input" type="number" min="0" step="any" inputmode="numeric"
+                       placeholder="contoh: 500000" @bind="_editValue" />
+                <button type="submit" class="button button-primary button-small">Simpan</button>
+                <button type="button" class="button button-quiet button-small" @onclick="CancelEdit">Batal</button>
+                @if (current is not null)
+                {
+                    <button type="button" class="button button-danger-outline button-small" @onclick="() => RemoveAsync(category)">Hapus</button>
+                }
+            </form>
+            @if (_editError is not null)
+            {
+                <p class="validation-message" style="grid-column: 1 / -1">@_editError</p>
+            }
+        }
+    };
+
+    private void StartEdit(string category, decimal? current)
+    {
+        _editingCategory = category;
+        _editValue = current;
+        _editError = null;
+    }
+
+    private void CancelEdit() => _editingCategory = null;
+
+    private async Task SaveAsync()
+    {
+        if (_editingCategory is null) return;
+        if (_editValue is null or <= 0)
+        {
+            _editError = "Masukkan batas lebih dari 0, atau pilih Hapus.";
+            return;
+        }
+        try
+        {
+            await Budgets.SetAsync(_editingCategory, _editValue.Value);
+            Toasts.Show($"Anggaran {_editingCategory} diatur ke {Formatting.Rupiah(_editValue.Value)}");
+            _editingCategory = null;
+            await LoadAsync();
+        }
+        catch (ArgumentException ex)
+        {
+            _editError = ex.Message.Split(" (Parameter")[0];
+        }
+    }
+
+    private async Task RemoveAsync(string category)
+    {
+        await Budgets.SetAsync(category, 0);
+        Toasts.Show($"Anggaran {category} dihapus", ToastKind.Info);
+        _editingCategory = null;
+        await LoadAsync();
+    }
+
+}

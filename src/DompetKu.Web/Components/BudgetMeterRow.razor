@@ -1,0 +1,37 @@
+@* Satu baris meter anggaran: nama, status (ikon + label), angka, dan bar. *@
+<li class="meter @BudgetStatusLabel.CssClass(Status.Level)">
+    <div class="meter-name">
+        <i class="swatch" style="--swatch: @CategoryPalette.Color(Status.Category)"></i>
+        <span>@Status.Category</span>
+        <BudgetStatusLabel Level="Status.Level" />
+    </div>
+    <div class="meter-side">
+        <div class="meter-figure"><b>@Formatting.Rupiah(Status.Spent)</b> / @Formatting.Rupiah(Status.Limit)</div>
+        @Action
+    </div>
+    <div class="meter-track" role="meter" aria-valuemin="0" aria-valuemax="100"
+         aria-valuenow="@Css(Math.Min(Status.Percent, 100))" aria-label="@($"{Status.Category} terpakai {Formatting.Percent(Status.Percent)}")">
+        <i style="width: @Css(Math.Min(Status.Percent, 100))%"></i>
+    </div>
+    @if (ShowFoot)
+    {
+        <div class="meter-foot">
+            <span>@Formatting.Percent(Status.Percent) terpakai</span>
+            <span>@(Status.Remaining >= 0 ? $"Sisa {Formatting.Rupiah(Status.Remaining)}" : $"Lebih {Formatting.Rupiah(-Status.Remaining)}")</span>
+        </div>
+    }
+    @ChildContent
+</li>
+
+@code {
+    [Parameter, EditorRequired] public BudgetStatus Status { get; set; } = default!;
+    [Parameter] public bool ShowFoot { get; set; } = true;
+
+    /// <summary>Tombol kecil di samping angka (mis. ikon ubah).</summary>
+    [Parameter] public RenderFragment? Action { get; set; }
+
+    /// <summary>Konten tambahan di bawah meter (mis. form ubah batas).</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private static string Css(decimal value) => value.ToString("0.#", CultureInfo.InvariantCulture);
+}

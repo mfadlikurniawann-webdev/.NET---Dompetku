@@ -1,0 +1,190 @@
+@page "/dashboard"
+@layout AppLayout
+@inject TransactionService Transactions
+@inject BudgetService Budgets
+@inject SampleDataSeeder Seeder
+@inject ToastService Toasts
+
+<PageTitle>Dasbor · DompetKu</PageTitle>
+
+<div class="page-header">
+    <div>
+        <h1>Dasbor</h1>
+        <p>Ringkasan keuanganmu di bulan @Formatting.MonthYear(_month).</p>
+    </div>
+    <div class="page-actions">
+        <MonthSwitch Value="_month" ValueChanged="ChangeMonthAsync" />
+        <button class="button button-primary" @onclick="OpenAdd"><Icon Name="plus" /> Tambah</button>
+    </div>
+</div>
+
+@if (_loaded && !_hasAnyData)
+{
+    <section class="card welcome">
+        <div>
+            <h2>Selamat datang di DompetKu 👋</h2>
+            <p>Belum ada data. Catat transaksi pertamamu, atau isi data contoh 6 bulan untuk melihat semua fitur langsung bekerja.</p>
+            <div class="hero-actions">
+                <button class="button button-primary" @onclick="SeedAsync" disabled="@_seeding">
+                    <Icon Name="sparkles" /> @(_seeding ? "Mengisi..." : "Isi data contoh")
+                </button>
+                <button class="button button-secondary" @onclick="OpenAdd"><Icon Name="plus" /> Catat transaksi</button>
+            </div>
+        </div>
+        <div class="welcome-art" aria-hidden="true">
+            <div style="width: 90%"></div><div style="width: 70%"></div><div style="width: 80%"></div><div style="width: 45%"></div>
+        </div>
+    </section>
+}
+
+<div class="grid grid-4">
+    <StatCard Label="Saldo" Value="@Formatting.Rupiah(_summary.Balance)" IconName="wallet" Hero="true"
+              ValueClass="@(_summary.Balance < 0 ? "expense-text" : null)" Note="Pemasukan dikurangi pengeluaran" />
+    <StatCard Label="Pemasukan" Value="@Formatting.Rupiah(_summary.TotalIncome)" IconName="arrow-down-left"
+              Change="_incomeChange" Note="Belum ada pembanding" Delay="60" />
+    <StatCard Label="Pengeluaran" Value="@Formatting.Rupiah(_summary.TotalExpense)" IconName="arrow-up-right"
+              Change="_expenseChange" Note="Belum ada pembanding" Delay="120" />
+    <StatCard Label="Rasio tabungan" Value="@(_savingsRate is { } r ? Formatting.Percent(r) : "—")"
+              IconName="piggy" Note="Bagian pemasukan yang tersisa" Delay="180" />
+</div>
+
+<div class="grid grid-main mt">
+    <section class="card">
+        <div class="card-head">
+            <div><h2>Pengeluaran harian</h2><p>Arahkan kursor ke batang untuk detail</p></div>
+            <span class="badge num">Rata-rata @Formatting.Compact(_avgDaily)/hari</span>
+        </div>
+        <div class="card-body"><DailyChart Values="_daily" Month="_month" /></div>
+    </section>
+
+    <section class="card">
+        <div class="card-head">
+            <div><h2>Komposisi pengeluaran</h2><p>Bagian tiap kategori</p></div>
+        </div>
+        <div class="card-body"><CategorySplit Totals="_categories" /></div>
+    </section>
+</div>
+
+<div class="grid grid-even mt">
+    <section class="card">
+        <div class="card-head">
+            <div><h2>Anggaran</h2><p>Yang paling perlu diperhatikan</p></div>
+            <a class="card-link" href="anggaran">Kelola <Icon Name="arrow" /></a>
+        </div>
+        <div class="card-body">
+            @if (_budgets.Count == 0)
+            {
+                <div class="empty">
+                    <Icon Name="target" />
+                    <p>Belum ada anggaran. Tetapkan batas belanja per kategori.</p>
+                    <a class="button button-secondary button-small" href="anggaran">Atur anggaran</a>
+                </div>
+            }
+            else
+            {
+                <ul class="meters">
+                    @foreach (var status in _budgets.Take(4))
+                    {
+                        <BudgetMeterRow Status="status" />
+                    }
+                </ul>
+            }
+        </div>
+    </section>
+
+    <section class="card">
+        <div class="card-head">
+            <div><h2>Transaksi terbaru</h2><p>@_monthTransactions.Count transaksi bulan ini</p></div>
+            <a class="card-link" href="transaksi">Lihat semua <Icon Name="arrow" /></a>
+        </div>
+        <div style="padding: 8px 0 10px">
+            <TransactionRows Items="_recent" OnEdit="OpenEdit" OnDelete="DeleteAsync" EmptyText="Belum ada transaksi di bulan ini." />
+        </div>
+    </section>
+</div>
+
+<TransactionModal Open="_modalOpen" Editing="_editing" DefaultDate="DefaultDate"
+                  OnClose="() => _modalOpen = false" OnSaved="OnSavedAsync" />
+
+@code {
+    private DateOnly _month = MonthSwitch.CurrentMonth;
+    private bool _loaded, _hasAnyData, _seeding, _modalOpen;
+    private Transaction? _editing;
+
+    private IReadOnlyList<Transaction> _monthTransactions = [];
+    private IReadOnlyList<Transaction> _recent = [];
+    private MonthlySummary _summary = new(0, 0);
+    private decimal? _incomeChange, _expenseChange, _savingsRate;
+    private IReadOnlyList<decimal> _daily = [];
+    private decimal _avgDaily;
+    private IReadOnlyList<CategoryTotal> _categories = [];
+    private IReadOnlyList<BudgetStatus> _budgets = [];
+
+    private DateOnly DefaultDate => _month == MonthSwitch.CurrentMonth ? DateOnly.FromDateTime(DateTime.Today) : _month;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var all = await Transactions.GetAllAsync();
+        _hasAnyData = all.Count > 0;
+
+        _monthTransactions = InMonth(all, _month);
+        var previous = TransactionAnalytics.Summarize(InMonth(all, _month.AddMonths(-1)));
+
+        _summary = TransactionAnalytics.Summarize(_monthTransactions);
+        _incomeChange = TransactionAnalytics.PercentChange(_summary.TotalIncome, previous.TotalIncome);
+        _expenseChange = TransactionAnalytics.PercentChange(_summary.TotalExpense, previous.TotalExpense);
+        _savingsRate = TransactionAnalytics.SavingsRate(_summary);
+
+        _daily = TransactionAnalytics.DailyExpenses(_monthTransactions, _month.Year, _month.Month);
+        var daysSoFar = _month == MonthSwitch.CurrentMonth ? DateTime.Today.Day : _daily.Count;
+        _avgDaily = Math.Round(_summary.TotalExpense / Math.Max(daysSoFar, 1));
+
+        _categories = TransactionAnalytics.ExpenseByCategory(_monthTransactions);
+        _budgets = BudgetService.Evaluate(_monthTransactions, await Budgets.GetAllAsync());
+        _recent = _monthTransactions.Take(6).ToList();
+        _loaded = true;
+    }
+
+    private static IReadOnlyList<Transaction> InMonth(IEnumerable<Transaction> all, DateOnly month) =>
+        TransactionAnalytics.Filter(all.Where(t => t.Date.Year == month.Year && t.Date.Month == month.Month), new TransactionFilter());
+
+    private async Task ChangeMonthAsync(DateOnly month)
+    {
+        _month = month;
+        await LoadAsync();
+    }
+
+    private void OpenAdd() { _editing = null; _modalOpen = true; }
+    private void OpenEdit(Transaction tx) { _editing = tx; _modalOpen = true; }
+
+    private async Task OnSavedAsync(Transaction saved)
+    {
+        _modalOpen = false;
+        _month = MonthSwitch.FirstOfMonth(saved.Date);
+        await LoadAsync();
+    }
+
+    private async Task DeleteAsync(Transaction tx)
+    {
+        await Transactions.DeleteAsync(tx.Id);
+        await LoadAsync();
+        Toasts.Show($"“{tx.Description}” dihapus", ToastKind.Info, "Urungkan", async () =>
+        {
+            await Transactions.RestoreAsync(tx);
+            await LoadAsync();
+            await InvokeAsync(StateHasChanged);
+        });
+    }
+
+    private async Task SeedAsync()
+    {
+        _seeding = true;
+        await Seeder.SeedAsync(DateOnly.FromDateTime(DateTime.Today));
+        _month = MonthSwitch.CurrentMonth;
+        await LoadAsync();
+        _seeding = false;
+        Toasts.Show("Data contoh 6 bulan berhasil ditambahkan");
+    }
+}

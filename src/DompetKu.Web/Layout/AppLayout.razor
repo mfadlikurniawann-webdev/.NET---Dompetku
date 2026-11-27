@@ -1,0 +1,40 @@
+@inherits LayoutComponentBase
+
+<div class="app-shell">
+    <aside class="sidebar" aria-label="Navigasi aplikasi">
+        <Brand />
+        <span class="side-label">Menu</span>
+        @foreach (var item in AppInfo.Menu)
+        {
+            <NavLink class="side-link" href="@item.Href" Match="NavLinkMatch.Prefix"><Icon Name="@item.Icon" /> @item.Label</NavLink>
+        }
+
+        <div class="sidebar-spacer"></div>
+
+        <div class="glass sidebar-note">
+            <b><Icon Name="lock" /> Data tetap milikmu</b>
+            Semua data tersimpan di browser ini. Cadangkan lewat menu Laporan.
+        </div>
+        <ThemeToggle ShowLabel="true" />
+        <a class="side-link" href=""><Icon Name="arrow-left" /> Halaman depan</a>
+    </aside>
+
+    <div class="app-body">
+        <header class="mobile-bar">
+            <Brand />
+            <ThemeToggle />
+        </header>
+        <main id="main-content" class="app-main">
+            @Body
+        </main>
+    </div>
+
+    <nav class="bottom-nav" aria-label="Navigasi aplikasi">
+        @foreach (var item in AppInfo.Menu)
+        {
+            <NavLink href="@item.Href" Match="NavLinkMatch.Prefix"><Icon Name="@item.Icon" />@item.ShortLabel</NavLink>
+        }
+    </nav>
+
+    <ToastHost />
+</div>

@@ -1,0 +1,275 @@
+@page "/"
+@layout LandingLayout
+
+<PageTitle>DompetKu — Atur uangmu tanpa ribet</PageTitle>
+
+@* ======================= HERO ======================= *@
+<section class="hero">
+    <div class="hero-copy stagger">
+        <span class="eyebrow"><b>Baru</b> Anggaran, laporan tren & mode terang</span>
+        <h1>Atur uangmu,<br /><span class="serif">tanpa ribet.</span></h1>
+        <p>DompetKu membantu kamu mencatat pemasukan dan pengeluaran, mengatur anggaran, dan melihat ke mana uangmu pergi setiap bulan.</p>
+        <div class="hero-actions">
+            <a class="button button-primary button-large" href="dashboard">Mulai sekarang, gratis <Icon Name="arrow" /></a>
+            <a class="button button-secondary button-large" href="#fitur">Lihat fitur</a>
+        </div>
+        <div class="hero-trust">
+            <span><Icon Name="lock" /> Tanpa daftar akun</span>
+            <span><Icon Name="shield" /> Data tidak dikirim ke server</span>
+            <span><Icon Name="code" /> Open source</span>
+        </div>
+    </div>
+
+    <div class="hero-visual">
+        <div class="glass float-chip one">
+            <i><Icon Name="target" /></i>
+            <div><small>Anggaran Makanan</small><b>@_foodBudgetText</b></div>
+        </div>
+        <div class="glass float-chip two">
+            <i><Icon Name="arrow-down-left" /></i>
+            <div><small>Gaji masuk</small><b class="income-text">+Rp 8.500.000</b></div>
+        </div>
+
+        <div class="glass preview" data-tilt>
+            <div class="preview-top"><i></i><i></i><i></i><span>@Formatting.MonthYear(_month)</span></div>
+            <div class="preview-balance">
+                <small>Saldo bulan ini</small>
+                <strong class="num">@Formatting.Rupiah(_summary.Balance)</strong>
+            </div>
+            <div class="preview-stats">
+                <div><span>Pemasukan</span><b class="income-text">@Formatting.Compact(_summary.TotalIncome)</b></div>
+                <div><span>Pengeluaran</span><b class="expense-text">@Formatting.Compact(_summary.TotalExpense)</b></div>
+                <div><span>Ditabung</span><b>@(_savings is { } s ? Formatting.Percent(s) : "—")</b></div>
+            </div>
+            <div class="mini-bars" aria-hidden="true">
+                @for (var i = 0; i < _daily.Count; i++)
+                {
+                    <i style="height: @(Css(_daily[i] == 0 ? 0 : Math.Max(ChartMath.Percent(_daily[i], _dailyMax), 4)))%; animation-delay: @(400 + i * 15)ms"></i>
+                }
+            </div>
+            <CategorySplit Totals="_categories" ShowLegend="false" Thin="true" />
+        </div>
+    </div>
+</section>
+
+@* ======================= ANGKA ======================= *@
+<div class="stats-strip reveal">
+    <div><strong>100%</strong><span>berjalan di browser</span></div>
+    <div><strong>0</strong><span>server & database</span></div>
+    <div><strong>@AppStats.UnitTests+</strong><span>unit test otomatis</span></div>
+    <div><strong>.NET 10</strong><span>Blazor WebAssembly</span></div>
+</div>
+
+@* ======================= FITUR ======================= *@
+<section class="section" id="fitur">
+    <div class="section-head reveal">
+        <span class="kicker">Fitur</span>
+        <h2>Semua yang kamu butuhkan untuk mengatur uang</h2>
+        <p>Dirancang sederhana untuk dipakai setiap hari, tapi cukup lengkap untuk melihat gambaran besarnya.</p>
+    </div>
+
+    <div class="feature-grid">
+        @for (var i = 0; i < Features.Length; i++)
+        {
+            var f = Features[i];
+            <article class="glass feature reveal reveal-delay-@(i % 3 + 1)">
+                <span class="feature-icon"><Icon Name="@f.Icon" /></span>
+                <h3>@f.Title</h3>
+                <p>@f.Text</p>
+            </article>
+        }
+    </div>
+
+    @* --- Sorotan 1: komposisi pengeluaran --- *@
+    <div class="showcase">
+        <div class="showcase-copy reveal">
+            <span class="kicker">Wawasan</span>
+            <h2>Lihat ke mana uangmu pergi</h2>
+            <p>Pengeluaran otomatis dikelompokkan per kategori, lengkap dengan perbandingan terhadap bulan lalu.</p>
+            <ul class="check-list">
+                <li><Icon Name="check" /> Grafik pengeluaran harian dan komposisi kategori</li>
+                <li><Icon Name="check" /> Tren pemasukan vs pengeluaran hingga 12 bulan</li>
+                <li><Icon Name="check" /> Warna grafik aman untuk buta warna, di mode terang maupun gelap</li>
+            </ul>
+        </div>
+        <div class="glass showcase-visual reveal reveal-delay-1" data-tilt>
+            <div class="card-head" style="padding: 0 0 16px">
+                <div><h3>Pengeluaran per kategori</h3><p>@Formatting.MonthYear(_month)</p></div>
+                <span class="badge">@Formatting.Rupiah(_summary.TotalExpense)</span>
+            </div>
+            <CategorySplit Totals="_categories" />
+        </div>
+    </div>
+
+    @* --- Sorotan 2: anggaran --- *@
+    <div class="showcase reverse">
+        <div class="showcase-copy reveal">
+            <span class="kicker">Anggaran</span>
+            <h2>Anggaran yang mengingatkanmu</h2>
+            <p>Tetapkan batas per kategori. DompetKu memberi tanda saat anggaran hampir habis atau sudah terlewati.</p>
+            <ul class="check-list">
+                <li><Icon Name="check" /> Status jelas: Aman, Hampir habis, Melebihi</li>
+                <li><Icon Name="check" /> Sisa anggaran dihitung otomatis setiap bulan</li>
+                <li><Icon Name="check" /> Peringatan langsung muncul di dasbor</li>
+            </ul>
+        </div>
+        <div class="glass showcase-visual reveal reveal-delay-1" data-tilt>
+            <div class="card-head" style="padding: 0 0 6px">
+                <div><h3>Anggaran bulan ini</h3><p>@Formatting.MonthYear(_month)</p></div>
+            </div>
+            <ul class="meters">
+                @foreach (var status in _budgets.Take(4))
+                {
+                    <BudgetMeterRow Status="status" ShowFoot="false" />
+                }
+            </ul>
+        </div>
+    </div>
+</section>
+
+@* ======================= CARA KERJA ======================= *@
+<section class="section" id="cara-kerja">
+    <div class="section-head reveal">
+        <span class="kicker">Cara kerja</span>
+        <h2>Mulai dalam tiga langkah</h2>
+        <p>Tidak perlu instal, daftar, atau menghubungkan rekening bank.</p>
+    </div>
+    <div class="steps">
+        <article class="glass step reveal reveal-delay-1">
+            <span class="step-num">1</span>
+            <h3>Buka aplikasinya</h3>
+            <p>Langsung jalan di browser, di laptop maupun HP. Mau coba dulu? Isi data contoh 6 bulan dengan sekali klik.</p>
+        </article>
+        <article class="glass step reveal reveal-delay-2">
+            <span class="step-num">2</span>
+            <h3>Catat & atur anggaran</h3>
+            <p>Tambahkan transaksi dalam hitungan detik, lalu tetapkan batas belanja untuk tiap kategori.</p>
+        </article>
+        <article class="glass step reveal reveal-delay-3">
+            <span class="step-num">3</span>
+            <h3>Pantau & evaluasi</h3>
+            <p>Lihat ringkasan, tren bulanan, dan kategori terbesar. Ekspor ke CSV kapan pun kamu mau.</p>
+        </article>
+    </div>
+</section>
+
+@* ======================= TEKNOLOGI ======================= *@
+<section class="section" id="teknologi">
+    <div class="section-head reveal">
+        <span class="kicker">Di balik layar</span>
+        <h2>Dibangun dengan .NET modern</h2>
+        <p>Proyek portfolio yang menerapkan praktik rekayasa perangkat lunak yang baik, bukan sekadar tampilan.</p>
+    </div>
+    <div class="tech-grid">
+        <div class="tech-list">
+            @foreach (var t in Tech)
+            {
+                <div class="glass tech-item reveal"><b>@t.Name</b><span>@t.Text</span></div>
+            }
+        </div>
+        <div class="glass code-card reveal reveal-delay-1">
+            <header><i></i><i></i><i></i><span>Program.cs</span></header>
+            <pre><code><span class="c">// UI hanya kenal service, service hanya kenal interface.</span>
+<span class="c">// Ganti localStorage ke database? Cukup ubah 2 baris ini.</span>
+builder.Services.AddScoped&lt;<span class="t">ITransactionRepository</span>,
+    <span class="t">LocalStorageTransactionRepository</span>&gt;();
+builder.Services.AddScoped&lt;<span class="t">IBudgetRepository</span>,
+    <span class="t">LocalStorageBudgetRepository</span>&gt;();
+
+builder.Services.AddScoped&lt;<span class="t">TransactionService</span>&gt;();
+builder.Services.AddScoped&lt;<span class="t">BudgetService</span>&gt;();
+
+<span class="k">await</span> builder.Build().RunAsync();</code></pre>
+        </div>
+    </div>
+</section>
+
+@* ======================= FAQ ======================= *@
+<section class="section" id="faq">
+    <div class="section-head reveal">
+        <span class="kicker">FAQ</span>
+        <h2>Pertanyaan yang sering ditanyakan</h2>
+    </div>
+    <div class="faq">
+        @foreach (var item in Faq)
+        {
+            <details class="glass reveal">
+                <summary>@item.Question <Icon Name="plus" /></summary>
+                <p>@item.Answer</p>
+            </details>
+        }
+    </div>
+
+    <div class="cta reveal">
+        <h2>Siap merapikan keuanganmu?</h2>
+        <p>Gratis selamanya, tanpa akun. Mulai catat transaksi pertamamu sekarang.</p>
+        <div class="hero-actions">
+            <a class="button button-primary button-large" href="dashboard">Buka dasbor <Icon Name="arrow" /></a>
+            <a class="button button-secondary button-large" href="@AppInfo.RepoUrl" target="_blank" rel="noopener"><Icon Name="github" /> Lihat source code</a>
+        </div>
+    </div>
+</section>
+
+@code {
+    private sealed record Feature(string Icon, string Title, string Text);
+    private sealed record TechItem(string Name, string Text);
+    private sealed record FaqItem(string Question, string Answer);
+
+    private static readonly Feature[] Features =
+    [
+        new("zap", "Catat dalam detik", "Form cepat dengan kategori siap pakai. Ubah atau hapus kapan saja, plus tombol Urungkan."),
+        new("target", "Anggaran per kategori", "Tetapkan batas bulanan dan dapatkan peringatan sebelum kebablasan."),
+        new("chart", "Laporan & tren", "Bandingkan pemasukan dan pengeluaran hingga 12 bulan terakhir."),
+        new("search", "Cari & filter", "Temukan transaksi berdasarkan kata kunci, jenis, kategori, atau bulan."),
+        new("database", "Ekspor & backup", "Unduh CSV untuk Excel, atau backup JSON untuk pindah perangkat."),
+        new("palette", "Mode gelap & terang", "Ikuti setelan sistem atau pilih sendiri, nyaman di siang maupun malam.")
+    ];
+
+    private static readonly TechItem[] Tech =
+    [
+        new("Blazor WebAssembly", "C# berjalan langsung di browser"),
+        new("Arsitektur berlapis", "Core terpisah dari UI"),
+        new("Dependency Injection", "Mudah diuji & diganti"),
+        new("xUnit", $"{AppStats.UnitTests}+ unit test"),
+        new("GitHub Actions", "Build, test, deploy otomatis"),
+        new("CSS murni", "Tanpa framework UI")
+    ];
+
+    private static readonly FaqItem[] Faq =
+    [
+        new("Apakah data saya aman?", "Data hanya disimpan di localStorage browser kamu dan tidak pernah dikirim ke server mana pun. Kalau data browser dihapus, datanya ikut terhapus, jadi rutinlah membuat backup."),
+        new("Apakah DompetKu gratis?", "Ya, gratis dan open source dengan lisensi MIT. Kode lengkapnya bisa dilihat di GitHub."),
+        new("Bisa dipakai di HP?", "Bisa. Tampilannya responsif dengan navigasi bawah khusus layar kecil."),
+        new("Bagaimana kalau saya ganti perangkat?", "Buka menu Laporan, unduh backup (file JSON), lalu pulihkan file itu di perangkat baru."),
+        new("Dibangun dengan teknologi apa?", "C# dan .NET 10 dengan Blazor WebAssembly, diuji dengan xUnit, dan di-deploy otomatis ke GitHub Pages lewat GitHub Actions.")
+    ];
+
+    // Pratinjau di hero memakai data contoh + fungsi analitik yang sama dengan aplikasi.
+    private DateOnly _month;
+    private MonthlySummary _summary = new(0, 0);
+    private decimal? _savings;
+    private IReadOnlyList<decimal> _daily = [];
+    private decimal _dailyMax;
+    private IReadOnlyList<CategoryTotal> _categories = [];
+    private IReadOnlyList<BudgetStatus> _budgets = [];
+    private string _foodBudgetText = "";
+
+    protected override void OnInitialized()
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        _month = new DateOnly(today.Year, today.Month, 1);
+
+        var thisMonth = SampleData.Transactions(today).Where(t => t.Date >= _month).ToList();
+        _summary = TransactionAnalytics.Summarize(thisMonth);
+        _savings = TransactionAnalytics.SavingsRate(_summary);
+        _daily = TransactionAnalytics.DailyExpenses(thisMonth, _month.Year, _month.Month);
+        _dailyMax = ChartMath.NiceMax(_daily.Max());
+        _categories = TransactionAnalytics.ExpenseByCategory(thisMonth);
+        _budgets = BudgetService.Evaluate(thisMonth, SampleData.Budgets);
+
+        var food = _budgets.FirstOrDefault(b => b.Category == "Makanan");
+        _foodBudgetText = food is null ? "—" : $"{food.Percent:0}% terpakai";
+    }
+
+    private static string Css(decimal value) => value.ToString(CultureInfo.InvariantCulture);
+}

@@ -1,0 +1,24 @@
+@* Status selalu ikon + label, tidak pernah hanya warna. *@
+@switch (Level)
+{
+    case BudgetLevel.Over:
+        <span class="status critical"><i><Icon Name="x" /></i>Melebihi</span>
+        break;
+    case BudgetLevel.Warning:
+        <span class="status warning"><i><Icon Name="alert" /></i>Hampir habis</span>
+        break;
+    default:
+        <span class="status good"><i><Icon Name="check" /></i>Aman</span>
+        break;
+}
+
+@code {
+    [Parameter, EditorRequired] public BudgetLevel Level { get; set; }
+
+    public static string CssClass(BudgetLevel level) => level switch
+    {
+        BudgetLevel.Over => "critical",
+        BudgetLevel.Warning => "warning",
+        _ => "good"
+    };
+}

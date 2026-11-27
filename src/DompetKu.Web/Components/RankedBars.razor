@@ -1,0 +1,25 @@
+@* Bar horizontal berperingkat: terbesar di atas, satu warna, semua berangkat dari garis yang sama. *@
+@if (Totals.Count == 0)
+{
+    <div class="empty"><Icon Name="inbox" /><p>Belum ada pengeluaran.</p></div>
+}
+else
+{
+    var max = Totals.Max(t => t.Total);
+    <ol class="ranked">
+        @for (var i = 0; i < Totals.Count; i++)
+        {
+            var item = Totals[i];
+            <li>
+                <span class="rank">@((i + 1).ToString("00"))</span>
+                <span>@item.Category</span>
+                <span class="value">@Formatting.Rupiah(item.Total)<b>@Formatting.Percent(item.Percentage)</b></span>
+                <div class="hbar"><i style="width: @(ChartMath.Percent(item.Total, max).ToString(CultureInfo.InvariantCulture))%; animation-delay: @(i * 60)ms"></i></div>
+            </li>
+        }
+    </ol>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<CategoryTotal> Totals { get; set; } = [];
+}

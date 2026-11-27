@@ -1,0 +1,27 @@
+@* Saat pindah halaman, gulir ke atas (kecuali link ke #anchor di halaman yang sama). *@
+@implements IDisposable
+@inject NavigationManager Navigation
+@inject BrowserInterop Browser
+
+@code {
+    private string _lastPath = "";
+
+    protected override void OnInitialized()
+    {
+        _lastPath = PathOf(Navigation.Uri);
+        Navigation.LocationChanged += OnLocationChanged;
+    }
+
+    private async void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        var path = PathOf(e.Location);
+        var samePage = path == _lastPath;
+        _lastPath = path;
+        if (!samePage && !e.Location.Contains('#'))
+            await Browser.ScrollToTopAsync();
+    }
+
+    private static string PathOf(string uri) => uri.Split('#')[0].Split('?')[0];
+
+    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+}

@@ -1,0 +1,31 @@
+@inject BrowserInterop Browser
+
+<button type="button" class="theme-toggle @(ShowLabel ? "with-label" : "")" @onclick="ToggleAsync"
+        aria-label="@(_theme == "dark" ? "Ganti ke mode terang" : "Ganti ke mode gelap")"
+        title="@(_theme == "dark" ? "Mode terang" : "Mode gelap")">
+    <Icon Name="moon" Class="moon" />
+    <Icon Name="sun" Class="sun" />
+    @if (ShowLabel)
+    {
+        <span>@(_theme == "dark" ? "Mode gelap" : "Mode terang")</span>
+    }
+</button>
+
+@code {
+    [Parameter] public bool ShowLabel { get; set; }
+
+    private string _theme = "dark";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        _theme = await Browser.GetThemeAsync();
+        StateHasChanged();
+    }
+
+    private async Task ToggleAsync()
+    {
+        _theme = _theme == "dark" ? "light" : "dark";
+        await Browser.SetThemeAsync(_theme);
+    }
+}

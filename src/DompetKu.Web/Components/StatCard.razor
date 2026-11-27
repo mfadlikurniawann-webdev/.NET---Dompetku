@@ -1,0 +1,30 @@
+@* Kartu angka ringkasan, opsional dengan perbandingan terhadap bulan lalu. *@
+<div class="card stat @(Hero ? "stat-hero" : "")" style="animation-delay: @(Delay)ms">
+    <div class="stat-top">
+        <span>@Label</span>
+        <span class="stat-icon"><Icon Name="@IconName" /></span>
+    </div>
+    <span class="stat-value @ValueClass" title="@Value">@Value</span>
+    <div class="stat-note">
+        @if (Change is { } change)
+        {
+            <span class="delta"><Icon Name="@(change >= 0 ? "trend-up" : "trend-down")" />@Formatting.SignedPercent(change)</span>
+            <span>dari bulan lalu</span>
+        }
+        else
+        {
+            <span>@Note</span>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter, EditorRequired] public string Value { get; set; } = "";
+    [Parameter] public string IconName { get; set; } = "wallet";
+    [Parameter] public string? ValueClass { get; set; }
+    [Parameter] public decimal? Change { get; set; }
+    [Parameter] public string Note { get; set; } = "";
+    [Parameter] public bool Hero { get; set; }
+    [Parameter] public int Delay { get; set; }
+}

@@ -1,0 +1,52 @@
+@* Kolom berkelompok: pemasukan vs pengeluaran per bulan. Satu sumbu, legenda, tooltip, dan tabel opsional. *@
+<div class="legend" style="margin-bottom: 18px">
+    <span><i class="swatch" style="--swatch: var(--income)"></i>Pemasukan</span>
+    <span><i class="swatch" style="--swatch: var(--expense)"></i>Pengeluaran</span>
+</div>
+
+<div class="chart" style="--h: @(Height)px">
+    <div class="chart-axis" aria-hidden="true">
+        <span>@Formatting.Compact(_scale)</span>
+        <span>@Formatting.Compact(_scale / 2)</span>
+        <span>0</span>
+    </div>
+    <div class="chart-plot">
+        <div class="chart-grid"><i></i><i></i><i></i></div>
+        <div class="chart-cols" role="list" aria-label="Tren pemasukan dan pengeluaran">
+            @for (var i = 0; i < Points.Count; i++)
+            {
+                var p = Points[i];
+                var label = $"{Formatting.MonthName(p.Month)} {p.Year}";
+                <div class="chart-col" role="listitem" tabindex="0"
+                     aria-label="@($"{label}: pemasukan {Formatting.Rupiah(p.Income)}, pengeluaran {Formatting.Rupiah(p.Expense)}")">
+                    <div class="bar income" style="height: @Css(ChartMath.Percent(p.Income, _scale))%; animation-delay: @(i * 60)ms"></div>
+                    <div class="bar expense" style="height: @Css(ChartMath.Percent(p.Expense, _scale))%; animation-delay: @(i * 60 + 30)ms"></div>
+                    <div class="tip">
+                        <b>@label</b>
+                        <div class="tip-row"><span><i class="swatch" style="--swatch: var(--income)"></i>Pemasukan</span><strong>@Formatting.Rupiah(p.Income)</strong></div>
+                        <div class="tip-row"><span><i class="swatch" style="--swatch: var(--expense)"></i>Pengeluaran</span><strong>@Formatting.Rupiah(p.Expense)</strong></div>
+                        <div class="tip-row" style="margin-top: 4px"><span>Selisih</span><strong>@(p.Balance < 0 ? "−" : "+")@Formatting.Rupiah(Math.Abs(p.Balance))</strong></div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+    <div class="chart-x" aria-hidden="true">
+        @foreach (var p in Points)
+        {
+            <span>@Formatting.ShortMonthName(p.Month)@(Points.Count <= 6 ? $" {p.Year % 100:00}" : "")</span>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<MonthlyPoint> Points { get; set; } = [];
+    [Parameter] public int Height { get; set; } = 240;
+
+    private decimal _scale;
+
+    protected override void OnParametersSet() =>
+        _scale = ChartMath.NiceMax(Points.Count == 0 ? 0 : Points.Max(p => Math.Max(p.Income, p.Expense)));
+
+    private static string Css(decimal value) => value.ToString(CultureInfo.InvariantCulture);
+}

@@ -9,9 +9,20 @@ var builder = WebAssemblyHostBuilder.CreateDefault(args);
 builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
 
-// Dependency Injection: UI hanya kenal TransactionService,
-// dan TransactionService hanya kenal interface ITransactionRepository.
+// ---- Infrastruktur browser ----
+builder.Services.AddScoped<BrowserStorage>();
+builder.Services.AddScoped<BrowserInterop>();
+builder.Services.AddScoped<ToastService>();
+
+// ---- Penyimpanan: implementasi localStorage untuk interface dari Core ----
 builder.Services.AddScoped<ITransactionRepository, LocalStorageTransactionRepository>();
+builder.Services.AddScoped<IBudgetRepository, LocalStorageBudgetRepository>();
+
+// ---- Logika bisnis (Core) ----
+// UI hanya mengenal service ini; service hanya mengenal interface repository.
 builder.Services.AddScoped<TransactionService>();
+builder.Services.AddScoped<BudgetService>();
+builder.Services.AddScoped<DataTransferService>();
+builder.Services.AddScoped<SampleDataSeeder>();
 
 await builder.Build().RunAsync();

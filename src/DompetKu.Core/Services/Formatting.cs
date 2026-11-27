@@ -46,6 +46,32 @@ public static class Formatting
 
     public static string ShortMonthName(int month) => MonthName(month)[..3];
 
+    public static string MonthYear(DateOnly date) => $"{MonthName(date.Month)} {date.Year}";
+
+    private static readonly string[] DayNames = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+
+    /// <summary>"Jumat, 27 November 2026"</summary>
+    public static string LongDate(DateOnly date) =>
+        $"{DayNames[(int)date.DayOfWeek]}, {date.Day} {MonthName(date.Month)} {date.Year}";
+
+    /// <summary>Persen gaya Indonesia (koma desimal): 57.25 -> "57,3%".</summary>
+    public static string Percent(decimal value) =>
+        Math.Round(value, 1, MidpointRounding.AwayFromZero)
+            .ToString("0.#", CultureInfo.InvariantCulture)
+            .Replace('.', ',') + "%";
+
+    /// <summary>"+12,5%" / "-3%" untuk badge perbandingan.</summary>
+    public static string SignedPercent(decimal percent)
+    {
+        var text = Math.Abs(percent).ToString("0.#", CultureInfo.InvariantCulture).Replace('.', ',');
+        return percent switch
+        {
+            > 0 => $"+{text}%",
+            < 0 => $"-{text}%",
+            _ => "0%"
+        };
+    }
+
     public static string MonthName(int month) =>
         month is >= 1 and <= 12
             ? MonthNames[month - 1]

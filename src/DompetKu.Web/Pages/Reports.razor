@@ -1,0 +1,221 @@
+@page "/laporan"
+@layout AppLayout
+@inject TransactionService Transactions
+@inject BudgetService Budgets
+@inject DataTransferService DataTransfer
+@inject ToastService Toasts
+@inject BrowserInterop Browser
+
+<PageTitle>Laporan · DompetKu</PageTitle>
+
+<div class="page-header">
+    <div>
+        <h1>Laporan</h1>
+        <p>Tren @_months bulan terakhir, hingga @Formatting.MonthYear(MonthSwitch.CurrentMonth).</p>
+    </div>
+    <div class="page-actions">
+        <div class="segmented" role="group" aria-label="Periode">
+            @foreach (var m in new[] { 3, 6, 12 })
+            {
+                <button type="button" aria-pressed="@(_months == m ? "true" : "false")" @onclick="() => SetPeriod(m)">@m bulan</button>
+            }
+        </div>
+    </div>
+</div>
+
+<div class="grid grid-4">
+    <StatCard Label="Total pemasukan" Value="@Formatting.Rupiah(_period.TotalIncome)" IconName="arrow-down-left" Note="@($"{_months} bulan terakhir")" />
+    <StatCard Label="Total pengeluaran" Value="@Formatting.Rupiah(_period.TotalExpense)" IconName="arrow-up-right" Note="@($"{_months} bulan terakhir")" Delay="60" />
+    <StatCard Label="Rata-rata pengeluaran" Value="@Formatting.Rupiah(Math.Round(_period.TotalExpense / _months))" IconName="chart" Note="per bulan" Delay="120" />
+    <StatCard Label="Rasio tabungan" Value="@(_savingsRate is { } r ? Formatting.Percent(r) : "—")" IconName="piggy"
+              Note="@(_bestMonth is null ? "Belum ada data" : $"Paling hemat: {Formatting.MonthName(_bestMonth.Month)} {_bestMonth.Year}")" Delay="180" Hero="true" />
+</div>
+
+<section class="card mt">
+    <div class="card-head">
+        <div><h2>Pemasukan vs pengeluaran</h2><p>Per bulan &middot; arahkan kursor untuk detail</p></div>
+        <button class="button button-quiet button-small" @onclick="() => _showTable = !_showTable">
+            <Icon Name="@(_showTable ? "chart" : "table")" /> @(_showTable ? "Tampilkan grafik" : "Tampilkan tabel")
+        </button>
+    </div>
+    @if (_showTable)
+    {
+        <div class="table-wrap" style="margin-top: 12px">
+            <table>
+                <thead><tr><th>Bulan</th><th class="num">Pemasukan</th><th class="num">Pengeluaran</th><th class="num">Selisih</th></tr></thead>
+                <tbody>
+                    @foreach (var p in _trend.Reverse())
+                    {
+                        <tr>
+                            <td>@Formatting.MonthName(p.Month) @p.Year</td>
+                            <td class="num">@Formatting.Rupiah(p.Income)</td>
+                            <td class="num">@Formatting.Rupiah(p.Expense)</td>
+                            <td class="num @(p.Balance < 0 ? "expense-text" : "")">@(p.Balance < 0 ? "−" : "+")@Formatting.Rupiah(Math.Abs(p.Balance))</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    else
+    {
+        <div class="card-body"><TrendChart Points="_trend" /></div>
+    }
+</section>
+
+<div class="grid grid-even mt">
+    <section class="card">
+        <div class="card-head"><div><h2>Kategori terbesar</h2><p>Total pengeluaran @_months bulan terakhir</p></div></div>
+        <div class="card-body"><RankedBars Totals="_categories" /></div>
+    </section>
+
+    <section class="card">
+        <div class="card-head"><div><h2>Kelola data</h2><p>Ekspor, cadangkan, atau pulihkan datamu</p></div></div>
+        <div class="card-body">
+            <div class="data-actions">
+                <div class="data-action">
+                    <i><Icon Name="download" /></i>
+                    <div><b>Ekspor CSV</b><span>Semua transaksi, bisa dibuka di Excel</span></div>
+                    <button class="button button-secondary button-small" @onclick="ExportCsvAsync" disabled="@(_count == 0)">Unduh</button>
+                </div>
+                <div class="data-action">
+                    <i><Icon Name="database" /></i>
+                    <div><b>Backup data</b><span>File JSON berisi transaksi & anggaran</span></div>
+                    <button class="button button-secondary button-small" @onclick="BackupAsync">Unduh</button>
+                </div>
+                <div class="data-action">
+                    <i><Icon Name="upload" /></i>
+                    <div><b>Pulihkan backup</b><span>Mengganti data sekarang dengan isi file</span></div>
+                    <span class="button button-secondary button-small file-button">
+                        Pilih file
+                        <InputFile OnChange="OnBackupSelectedAsync" accept=".json,application/json" aria-label="Pilih file backup" />
+                    </span>
+                </div>
+
+                @if (_pendingRestore is not null)
+                {
+                    <div class="confirm-box" role="alert">
+                        File berisi <b>@_pendingRestore.Transactions.Count transaksi</b> dan <b>@_pendingRestore.Budgets.Count anggaran</b>
+                        (dibuat @_pendingRestore.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")).
+                        Data yang ada sekarang (@_count transaksi) akan <b>diganti</b>.
+                        <div class="hero-actions">
+                            <button class="button button-primary button-small" @onclick="ConfirmRestoreAsync">Ya, pulihkan</button>
+                            <button class="button button-quiet button-small" @onclick="() => _pendingRestore = null">Batal</button>
+                        </div>
+                    </div>
+                }
+
+                <div class="data-action danger">
+                    <i><Icon Name="trash" /></i>
+                    <div><b>Hapus semua data</b><span>Tidak bisa dibatalkan. Buat backup dulu.</span></div>
+                    <button class="button button-danger-outline button-small" @onclick="() => _confirmReset = true" disabled="@(_count == 0)">Hapus</button>
+                </div>
+
+                @if (_confirmReset)
+                {
+                    <div class="confirm-box" role="alert">
+                        Hapus <b>@_count transaksi</b> dan semua anggaran dari browser ini? Tindakan ini tidak bisa dibatalkan.
+                        <div class="hero-actions">
+                            <button class="button button-danger button-small" @onclick="ResetAsync">Ya, hapus semua</button>
+                            <button class="button button-quiet button-small" @onclick="() => _confirmReset = false">Batal</button>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </section>
+</div>
+
+@code {
+    private const long MaxBackupBytes = 5 * 1024 * 1024;
+
+    private int _months = 6;
+    private int _count;
+    private bool _showTable, _confirmReset;
+    private IReadOnlyList<Transaction> _all = [];
+    private IReadOnlyList<MonthlyPoint> _trend = [];
+    private MonthlySummary _period = new(0, 0);
+    private decimal? _savingsRate;
+    private MonthlyPoint? _bestMonth;
+    private IReadOnlyList<CategoryTotal> _categories = [];
+    private BackupData? _pendingRestore;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _all = await Transactions.GetAllAsync();
+        Compute();
+    }
+
+    private void SetPeriod(int months)
+    {
+        _months = months;
+        Compute();
+    }
+
+    private void Compute()
+    {
+        _count = _all.Count;
+        var end = MonthSwitch.CurrentMonth;
+        var start = end.AddMonths(-(_months - 1));
+        var inPeriod = _all.Where(t => t.Date >= start && t.Date < end.AddMonths(1)).ToList();
+
+        _trend = TransactionAnalytics.MonthlyTrend(inPeriod, end, _months);
+        _period = TransactionAnalytics.Summarize(inPeriod);
+        _savingsRate = TransactionAnalytics.SavingsRate(_period);
+        _bestMonth = _trend.Where(p => p.Income > 0).OrderByDescending(p => p.Balance).FirstOrDefault();
+        _categories = TransactionAnalytics.ExpenseByCategory(inPeriod);
+    }
+
+    private async Task ReloadAsync()
+    {
+        _all = await Transactions.GetAllAsync();
+        Compute();
+    }
+
+    private async Task ExportCsvAsync()
+    {
+        await Browser.DownloadAsync($"dompetku-transaksi-{DateTime.Today:yyyy-MM-dd}.csv", "text/csv;charset=utf-8", DataTransferService.ToCsv(_all));
+        Toasts.Show($"{_all.Count} transaksi diekspor ke CSV");
+    }
+
+    private async Task BackupAsync()
+    {
+        var json = await DataTransfer.CreateBackupAsync(DateTimeOffset.Now);
+        await Browser.DownloadAsync($"dompetku-backup-{DateTime.Today:yyyy-MM-dd}.json", "application/json", json);
+        Toasts.Show("Backup berhasil diunduh");
+    }
+
+    private async Task OnBackupSelectedAsync(InputFileChangeEventArgs e)
+    {
+        _confirmReset = false;
+        try
+        {
+            if (e.File.Size > MaxBackupBytes) throw new FormatException("File terlalu besar (maksimal 5 MB).");
+            using var reader = new StreamReader(e.File.OpenReadStream(MaxBackupBytes));
+            _pendingRestore = DataTransferService.ParseBackup(await reader.ReadToEndAsync());
+        }
+        catch (FormatException ex)
+        {
+            _pendingRestore = null;
+            Toasts.Show(ex.Message, ToastKind.Error);
+        }
+    }
+
+    private async Task ConfirmRestoreAsync()
+    {
+        if (_pendingRestore is null) return;
+        await DataTransfer.RestoreAsync(_pendingRestore);
+        Toasts.Show($"{_pendingRestore.Transactions.Count} transaksi berhasil dipulihkan");
+        _pendingRestore = null;
+        await ReloadAsync();
+    }
+
+    private async Task ResetAsync()
+    {
+        await Transactions.ClearAsync();
+        await Budgets.ClearAsync();
+        _confirmReset = false;
+        Toasts.Show("Semua data dihapus", ToastKind.Info);
+        await ReloadAsync();
+    }
+}
