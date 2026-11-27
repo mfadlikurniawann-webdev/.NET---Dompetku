@@ -1,0 +1,32 @@
+<section class="card">
+    <h2>Riwayat transaksi</h2>
+
+    @if (Items.Count == 0)
+    {
+        <p class="muted">Belum ada transaksi di bulan ini.</p>
+    }
+    else
+    {
+        <ul class="tx-list">
+            @foreach (var tx in Items)
+            {
+                <li class="tx" @key="tx.Id">
+                    <div class="tx-main">
+                        <span class="tx-desc">@tx.Description</span>
+                        <span class="muted small">@Formatting.ShortDate(tx.Date) &middot; @tx.Category</span>
+                    </div>
+                    <span class="tx-amount @(tx.Type == TransactionType.Income ? "income" : "expense")">
+                        @(tx.Type == TransactionType.Income ? "+" : "-")@Formatting.Rupiah(tx.Amount)
+                    </span>
+                    <button class="btn-icon" title="Hapus" aria-label="Hapus @tx.Description"
+                            @onclick="() => OnDelete.InvokeAsync(tx.Id)">&times;</button>
+                </li>
+            }
+        </ul>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<Transaction> Items { get; set; } = [];
+    [Parameter] public EventCallback<Guid> OnDelete { get; set; }
+}

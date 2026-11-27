@@ -1,0 +1,71 @@
+name: CI/CD
+
+# Kapan workflow ini jalan:
+on:
+  push:
+    branches: [main]        # setiap push ke main -> test + deploy
+  pull_request:
+    branches: [main]        # setiap Pull Request -> test saja (tidak deploy)
+  workflow_dispatch:        # bisa dijalankan manual dari tab "Actions"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ---------- 1. BUILD & TEST ----------
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ambil source code
+        uses: actions/checkout@v7
+
+      - name: Install .NET SDK (versi dari global.json)
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Restore paket NuGet
+        run: dotnet restore
+
+      - name: Build
+        run: dotnet build --no-restore -c Release
+
+      - name: Jalankan unit test
+        run: dotnet test --no-build -c Release --verbosity normal
+
+      - name: Publish aplikasi Blazor
+        run: dotnet publish src/DompetKu.Web/DompetKu.Web.csproj -c Release -o publish --no-restore
+
+      - name: Sesuaikan untuk GitHub Pages
+        run: |
+          # Situs GitHub Pages ada di https://<user>.github.io/<nama-repo>/
+          # jadi <base href> harus diganti menjadi /<nama-repo>/
+          REPO_NAME="${GITHUB_REPOSITORY#*/}"
+          sed -i "s|<base href=\"/\" />|<base href=\"/${REPO_NAME}/\" />|" publish/wwwroot/index.html
+          # 404.html = salinan index.html, supaya refresh di URL selain beranda tetap membuka aplikasi
+          cp publish/wwwroot/index.html publish/wwwroot/404.html
+
+      - name: Upload hasil build sebagai artifact Pages
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: publish/wwwroot
+
+  # ---------- 2. DEPLOY ----------
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy ke GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

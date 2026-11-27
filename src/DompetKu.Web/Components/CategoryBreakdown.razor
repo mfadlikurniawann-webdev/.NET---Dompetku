@@ -1,0 +1,27 @@
+<section class="card">
+    <h2>Pengeluaran per kategori</h2>
+
+    @if (Items.Count == 0)
+    {
+        <p class="muted">Belum ada pengeluaran bulan ini.</p>
+    }
+    else
+    {
+        <ul class="breakdown">
+            @foreach (var item in Items)
+            {
+                <li>
+                    <div class="breakdown-head">
+                        <span>@item.Category</span>
+                        <span class="muted">@Formatting.Rupiah(item.Total) &middot; @item.Percentage.ToString("0.#", CultureInfo.InvariantCulture)%</span>
+                    </div>
+                    <div class="bar"><div class="bar-fill" style="width: @(item.Percentage.ToString(CultureInfo.InvariantCulture))%"></div></div>
+                </li>
+            }
+        </ul>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<CategoryTotal> Items { get; set; } = [];
+}

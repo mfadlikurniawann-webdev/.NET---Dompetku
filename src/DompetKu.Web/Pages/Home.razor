@@ -1,0 +1,102 @@
+﻿@page "/"
+@inject TransactionService Service
+
+<PageTitle>DompetKu — Pencatat Keuangan Pribadi</PageTitle>
+
+<div class="month-nav">
+    <button class="btn btn-ghost" @onclick="() => ChangeMonthAsync(-1)" aria-label="Bulan sebelumnya">&lsaquo;</button>
+    <h1>@Formatting.MonthName(_month.Month) @_month.Year</h1>
+    <button class="btn btn-ghost" @onclick="() => ChangeMonthAsync(1)" aria-label="Bulan berikutnya">&rsaquo;</button>
+</div>
+
+@if (_loading)
+{
+    <p class="muted center">Memuat data...</p>
+}
+else
+{
+    <SummaryCards Summary="_summary" />
+
+    @if (_transactions.Count == 0)
+    {
+        <div class="card empty">
+            <p>Belum ada transaksi di bulan ini. Mau lihat contohnya?</p>
+            <button class="btn btn-primary" @onclick="SeedAsync">Isi data contoh</button>
+        </div>
+    }
+
+    <div class="layout">
+        <TransactionForm OnSaved="OnSavedAsync" />
+        <div class="stack">
+            <CategoryBreakdown Items="_breakdown" />
+            <TransactionList Items="_transactions" OnDelete="DeleteAsync" />
+        </div>
+    </div>
+
+    <div class="danger-zone">
+        @if (_confirmReset)
+        {
+            <span>Hapus <b>semua</b> data di browser ini?</span>
+            <button class="btn btn-danger" @onclick="ResetAsync">Ya, hapus</button>
+            <button class="btn btn-ghost" @onclick="() => _confirmReset = false">Batal</button>
+        }
+        else
+        {
+            <button class="btn btn-ghost small" @onclick="() => _confirmReset = true">Reset semua data</button>
+        }
+    </div>
+}
+
+@code {
+    private DateOnly _month = FirstOfMonth(DateOnly.FromDateTime(DateTime.Today));
+    private IReadOnlyList<Transaction> _transactions = [];
+    private MonthlySummary _summary = new(0, 0);
+    private IReadOnlyList<CategoryTotal> _breakdown = [];
+    private bool _loading = true;
+    private bool _confirmReset;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _transactions = await Service.GetByMonthAsync(_month.Year, _month.Month);
+        _summary = TransactionAnalytics.Summarize(_transactions);
+        _breakdown = TransactionAnalytics.ExpenseByCategory(_transactions);
+        _loading = false;
+    }
+
+    private async Task ChangeMonthAsync(int delta)
+    {
+        _month = _month.AddMonths(delta);
+        await LoadAsync();
+    }
+
+    private async Task OnSavedAsync(DateOnly date)
+    {
+        _month = FirstOfMonth(date); // pindah ke bulan transaksi yang baru disimpan
+        await LoadAsync();
+    }
+
+    private async Task DeleteAsync(Guid id)
+    {
+        await Service.DeleteAsync(id);
+        await LoadAsync();
+    }
+
+    private async Task SeedAsync()
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        await Service.SeedSampleDataAsync(today);
+        _month = FirstOfMonth(today);
+        await LoadAsync();
+    }
+
+    private async Task ResetAsync()
+    {
+        await Service.ClearAsync();
+        _confirmReset = false;
+        await LoadAsync();
+    }
+
+    private static DateOnly FirstOfMonth(DateOnly date) => new(date.Year, date.Month, 1);
+}

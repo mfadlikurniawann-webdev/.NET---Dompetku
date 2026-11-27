@@ -1,0 +1,90 @@
+@inject TransactionService Service
+
+<section class="card">
+    <h2>Tambah transaksi</h2>
+
+    <EditForm Model="_model" OnValidSubmit="SaveAsync" FormName="add-transaction">
+        <DataAnnotationsValidator />
+
+        <div class="type-toggle" role="group" aria-label="Jenis transaksi">
+            <button type="button" class="@(_model.Type == TransactionType.Expense ? "active expense" : "")"
+                    @onclick="() => SetType(TransactionType.Expense)">Pengeluaran</button>
+            <button type="button" class="@(_model.Type == TransactionType.Income ? "active income" : "")"
+                    @onclick="() => SetType(TransactionType.Income)">Pemasukan</button>
+        </div>
+
+        <label>
+            Keterangan
+            <InputText @bind-Value="_model.Description" placeholder="contoh: Makan siang" />
+            <ValidationMessage For="() => _model.Description" />
+        </label>
+
+        <label>
+            Nominal (Rp)
+            <InputNumber @bind-Value="_model.Amount" min="1" step="1000" />
+            <ValidationMessage For="() => _model.Amount" />
+        </label>
+
+        <div class="form-row">
+            <label>
+                Kategori
+                <InputSelect @bind-Value="_model.Category">
+                    @foreach (var category in Categories.For(_model.Type))
+                    {
+                        <option value="@category">@category</option>
+                    }
+                </InputSelect>
+            </label>
+            <label>
+                Tanggal
+                <InputDate @bind-Value="_model.Date" />
+            </label>
+        </div>
+
+        @if (_error is not null)
+        {
+            <p class="validation-message">@_error</p>
+        }
+
+        <button type="submit" class="btn btn-primary btn-block" disabled="@_saving">
+            @(_saving ? "Menyimpan..." : "Simpan")
+        </button>
+    </EditForm>
+</section>
+
+@code {
+    /// <summary>Dipanggil setelah transaksi tersimpan, membawa tanggal transaksinya.</summary>
+    [Parameter] public EventCallback<DateOnly> OnSaved { get; set; }
+
+    private TransactionFormModel _model = new();
+    private string? _error;
+    private bool _saving;
+
+    private void SetType(TransactionType type)
+    {
+        _model.Type = type;
+        _model.Category = Categories.For(type)[0];
+    }
+
+    private async Task SaveAsync()
+    {
+        _error = null;
+        _saving = true;
+        try
+        {
+            var saved = await Service.AddAsync(_model.Description, _model.Amount, _model.Type, _model.Category, _model.Date);
+
+            // reset form, tapi pertahankan jenis & tanggal agar input berikutnya lebih cepat
+            _model = new TransactionFormModel { Type = _model.Type, Category = Categories.For(_model.Type)[0], Date = _model.Date };
+            await OnSaved.InvokeAsync(saved.Date);
+        }
+        catch (ArgumentException ex)
+        {
+            _error = ex.Message.Split(" (Parameter")[0];
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}

@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DompetKu.Core/DompetKu.Core.csproj" />
+    <Project Path="src/DompetKu.Web/DompetKu.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DompetKu.Core.Tests/DompetKu.Core.Tests.csproj" />
+  </Folder>
+</Solution>
